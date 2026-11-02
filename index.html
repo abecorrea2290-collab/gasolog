@@ -325,8 +325,93 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 .view > div{display:flex;flex-direction:column;gap:16.8px;min-width:0}
 @keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 
+/* ══════════════════════════════════════════════════════════════════
+   ANIMACIONES
+   Todo lo de abajo se desactiva con prefers-reduced-motion (al final).
+══════════════════════════════════════════════════════════════════ */
+@keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+@keyframes dialogIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes backdropIn{from{opacity:0}to{opacity:1}}
+/* Barrido izquierda→derecha. Con preserveAspectRatio="none" el SVG se estira sin mantener
+   proporción, así que stroke-dasharray daría largos distorsionados: clip-path no depende de eso. */
+@keyframes revealRight{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes growWidth{from{width:0}}
+@keyframes growBar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
+
+/* Entrada escalonada de las tarjetas de cada vista: da sensación de que la vista "arma"
+   el contenido en vez de aparecer de golpe. Solo las 8 primeras, para no retrasar nada. */
+.view.active > div > *{animation:riseIn .32s cubic-bezier(.22,.61,.36,1) both}
+.view.active > div > *:nth-child(1){animation-delay:.02s}
+.view.active > div > *:nth-child(2){animation-delay:.06s}
+.view.active > div > *:nth-child(3){animation-delay:.10s}
+.view.active > div > *:nth-child(4){animation-delay:.14s}
+.view.active > div > *:nth-child(5){animation-delay:.18s}
+.view.active > div > *:nth-child(6){animation-delay:.22s}
+.view.active > div > *:nth-child(7){animation-delay:.26s}
+.view.active > div > *:nth-child(n+8){animation-delay:.30s}
+
+/* Las tarjetas dentro de una rejilla entran en cascada horizontal */
+.grid-auto-290 > *,.grid-auto-190 > *,.grid-auto-180 > *,.grid-auto-400 > *{animation:popIn .3s ease both}
+.grid-auto-290 > *:nth-child(2),.grid-auto-190 > *:nth-child(2),.grid-auto-180 > *:nth-child(2),.grid-auto-400 > *:nth-child(2){animation-delay:.05s}
+.grid-auto-290 > *:nth-child(3),.grid-auto-190 > *:nth-child(3),.grid-auto-180 > *:nth-child(3),.grid-auto-400 > *:nth-child(3){animation-delay:.10s}
+.grid-auto-290 > *:nth-child(4),.grid-auto-190 > *:nth-child(4),.grid-auto-180 > *:nth-child(4),.grid-auto-400 > *:nth-child(4){animation-delay:.15s}
+.grid-auto-290 > *:nth-child(n+5),.grid-auto-190 > *:nth-child(n+5),.grid-auto-180 > *:nth-child(n+5),.grid-auto-400 > *:nth-child(n+5){animation-delay:.20s}
+
+/* Filas de tabla: aparecen de a poco al renderizar */
+.table tbody tr{animation:riseIn .26s ease both}
+.table tbody tr:nth-child(2){animation-delay:.03s}
+.table tbody tr:nth-child(3){animation-delay:.06s}
+.table tbody tr:nth-child(4){animation-delay:.09s}
+.table tbody tr:nth-child(5){animation-delay:.12s}
+.table tbody tr:nth-child(n+6){animation-delay:.15s}
+
+/* Modales */
+.dialog-backdrop.open{animation:backdropIn .18s ease}
+.dialog-backdrop.open .dialog{animation:dialogIn .26s cubic-bezier(.22,.61,.36,1)}
+
+/* Realimentación al tocar: en móvil es lo que hace que un botón se sienta pulsado */
+.btn,.gl-chip,.bn-item,.accent-btn{transition:transform .12s ease,background .15s,color .15s,border-color .15s,box-shadow .15s}
+.btn:active,.gl-chip:active,.accent-btn:active{transform:scale(.97)}
+.bn-item:active{transform:scale(.92)}
+.btn-icon{transition:transform .12s ease,color .15s,background .15s}
+.btn-icon:active{transform:scale(.88)}
+.card{transition:box-shadow .2s ease,transform .2s ease}
+.maint-card:hover,.stat-cell:hover{box-shadow:var(--shadow-md)}
+.gl-tab{transition:color .18s,box-shadow .18s,background .18s}
+
+/* Barras y gráficas: se dibujan solas al entrar */
+.progress-fill{animation:growWidth .7s cubic-bezier(.22,.61,.36,1)}
+.stackbar > *{animation:growWidth .8s cubic-bezier(.22,.61,.36,1) both}
+.stackbar > *:nth-child(2){animation-delay:.1s}
+.stackbar > *:nth-child(3){animation-delay:.2s}
+.svgchart .chart-reveal{animation:revealRight .95s cubic-bezier(.22,.61,.36,1) both}
+.svgchart .chart-dot{animation:popIn .32s ease both;animation-delay:.85s}
+.bcol .bfill{transform-origin:bottom;animation:growBar .55s cubic-bezier(.22,.61,.36,1) both}
+.bcol:nth-child(2) .bfill{animation-delay:.05s}
+.bcol:nth-child(3) .bfill{animation-delay:.10s}
+.bcol:nth-child(4) .bfill{animation-delay:.15s}
+.bcol:nth-child(5) .bfill{animation-delay:.20s}
+.bcol:nth-child(n+6) .bfill{animation-delay:.25s}
+
+/* Cifra protagonista */
+.hero-big{animation:popIn .45s cubic-bezier(.22,.61,.36,1) both;animation-delay:.08s}
+
+/* Quien pida menos movimiento no ve nada de lo anterior */
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important;
+  }
+}
+
 .view-hdr{display:flex;align-items:center;gap:8.4px;flex-wrap:wrap}
 .view-hdr h4{font-size:19px;margin-right:auto}
+/* Agrupa tarjetas bajo un encabezado, para separar papeles de mantenimiento */
+.sec-group{display:flex;flex-direction:column;gap:11.2px}
+.sec-head{display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap}
+.sec-head h5{margin:0;font-size:15px}
+.sec-head span{font-size:11px;color:var(--color-text-dimmer);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 /* En móvil el título ocupa su propia línea y los controles quedan juntos debajo,
    en vez de que el primero se separe solo a la derecha al hacer wrap */
 @media(max-width:760px){
@@ -626,6 +711,13 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
       <div class="field"><label>Fecha</label><input class="input" type="date" id="p-fecha" required/></div>
       <div class="field"><label>Concepto</label><input class="input" type="text" id="p-concepto" required maxlength="60" placeholder="Cambio de aceite, filtros, llantas…"/></div>
       <div class="field" id="p-km-field"><label id="p-km-label">Kilometraje del mantenimiento</label><input class="input" type="text" inputmode="numeric" id="p-km"/></div>
+      <div class="field" id="p-tipo-mant-field"><label>¿Se gasta con el uso?</label>
+        <div class="seg" id="seg-pago-consumible" style="width:100%">
+          <button type="button" class="seg-opt" data-val="si" aria-pressed="true" style="flex:1;justify-content:center">Consumible</button>
+          <button type="button" class="seg-opt" data-val="no" aria-pressed="false" style="flex:1;justify-content:center">Reparación o mejora</button>
+        </div>
+        <div class="field-hint">Aceite, filtros, llantas o frenos se gastan con los kilómetros, así que sí encarecen cada km. Una reparación puntual no.</div>
+      </div>
       <div class="field"><label>Detalle</label><input class="input" type="text" id="p-detalle" maxlength="100" placeholder="Opcional"/></div>
       <div class="field"><label>Valor</label><input class="input" type="text" inputmode="numeric" id="p-valor" required/></div>
       <div class="dialog-actions">
@@ -914,6 +1006,14 @@ function avgDailyKm(){
 // Desglose del costo REAL de tener el carro: combustible + papeles/seguro + mantenimiento,
 // amortizados por mes — y el costo por km resultante de sumar TODO, no solo el combustible.
 // Es la misma cuenta que "Lo que cuesta tener el carro" en Mantenimiento.
+//
+// Distingue dos costos por km, porque no son lo mismo:
+//   · costoPorKmUso   = combustible + consumibles. Lo que cuesta REALMENTE cada kilómetro
+//                       extra que manejas, porque son las cosas que se gastan con el uso.
+//   · costoRealPorKm  = todo (papeles, seguro y reparaciones incluidos) ÷ km. Lo que te
+//                       cuesta el carro en conjunto, lo manejes o no.
+// Los papeles van por fecha y las reparaciones son hechos puntuales, así que ninguno encarece
+// el kilómetro recorrido: por eso quedan fuera del primero.
 function costoRealDesglose(){
   const byTipo = Object.fromEntries(mantenimiento.map(m=>[m.tipo,m]));
   const dates = records.map(r=>r.date?.toDate?r.date.toDate():new Date(r.date)).filter(d=>!isNaN(d)).sort((a,b)=>a-b);
@@ -923,28 +1023,36 @@ function costoRealDesglose(){
   const soat = byTipo.soat, seguro = byTipo.seguro, aceite = byTipo.aceite;
   const papelesMensual = ((soat?.costoEstimado||0)/12) + ((seguro?.costoEstimado||0)*(seguro?.duracionMeses?12/seguro.duracionMeses:1)/12);
 
-  // Mantenimiento: si hay pagos reales registrados se amortizan sobre el periodo que cubren
-  // (desde el mantenimiento más antiguo hasta hoy). Solo si no hay ninguno se cae al estimado
-  // teórico del aceite por intervalo de km.
+  // Mantenimiento: los pagos reales se amortizan sobre el periodo que cubren (desde el más
+  // antiguo hasta hoy). Consumibles y reparaciones comparten denominador para que los
+  // porcentajes de la barra sean comparables entre sí.
   const pagosMant = pagos.filter(p=>pagoCategoria(p)==='mantenimiento' && p.valor>0);
-  const totalMant = pagosMant.reduce((s,p)=>s+p.valor,0);
-  let mantMensual;
-  if(pagosMant.length){
-    const fechasMant = pagosMant.map(p=>parseTs(p.fecha)).filter(d=>d && !isNaN(d)).sort((a,b)=>a-b);
-    const mesesMant = fechasMant.length
-      ? Math.max((Date.now()-fechasMant[0])/(86400000*30.44), 1)
-      : 1;
-    mantMensual = totalMant/mesesMant;
-  } else {
-    mantMensual = aceite && aceite.costoEstimado && aceite.intervaloKm
+  const fechasMant = pagosMant.map(p=>parseTs(p.fecha)).filter(d=>d && !isNaN(d)).sort((a,b)=>a-b);
+  const mesesMant = fechasMant.length ? Math.max((Date.now()-fechasMant[0])/(86400000*30.44), 1) : 1;
+  const sumar = lista => lista.reduce((s,p)=>s+p.valor,0);
+
+  const totalConsumibles = sumar(pagosMant.filter(esConsumible));
+  const totalReparaciones = sumar(pagosMant.filter(p=>!esConsumible(p)));
+  const totalMant = totalConsumibles + totalReparaciones;
+
+  let consumiblesMensual = pagosMant.length ? totalConsumibles/mesesMant : 0;
+  const reparacionesMensual = pagosMant.length ? totalReparaciones/mesesMant : 0;
+  // Sin ningún consumible registrado se cae al estimado teórico del aceite por intervalo de km
+  const consumiblesEsReal = totalConsumibles>0;
+  if(!consumiblesEsReal){
+    consumiblesMensual = aceite && aceite.costoEstimado && aceite.intervaloKm
       ? aceite.costoEstimado*(avgDailyKm()*30.44/aceite.intervaloKm) : 0;
   }
+  const mantMensual = consumiblesMensual + reparacionesMensual;
   const mantEsReal = pagosMant.length>0;
 
   const costoRealMensual = combMensual+papelesMensual+mantMensual;
   const kmMensual = avgDailyKm()*30.44;
   const costoRealPorKm = kmMensual>0 ? costoRealMensual/kmMensual : null;
-  return {combMensual, papelesMensual, mantMensual, mantEsReal, totalMant, costoRealMensual, costoRealPorKm};
+  const costoPorKmUso  = kmMensual>0 ? (combMensual+consumiblesMensual)/kmMensual : null;
+  return {combMensual, papelesMensual, mantMensual, consumiblesMensual, reparacionesMensual,
+          consumiblesEsReal, mantEsReal, totalMant, totalConsumibles, totalReparaciones,
+          costoRealMensual, costoRealPorKm, costoPorKmUso};
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -1312,7 +1420,7 @@ function renderResumen(){
         <div class="spark-foot"><span>${fmt.dateShort(dates[Math.max(0,dates.length-8)])}</span><span>promedio ${statKmL?fmt.n(effToDisplay(statKmL)):'—'}</span><span>${fmt.dateShort(dates[dates.length-1])}</span></div>
       </div>
       <div class="grid-auto-190">
-        <div class="card elev-sm stat-cell"><div class="lbl">Cada kilómetro te cuesta</div><div class="val">${costoReal.costoRealPorKm?fmt.money(costPerDistToDisplay(costoReal.costoRealPorKm)):(costPerKm?fmt.money(costPerDistToDisplay(costPerKm)):'—')}</div><div class="ctx">Combustible + SOAT + seguro + mantenimiento · ${fmt.int(distToDisplay(avgDailyKm()))} ${distUnitLabel()} diarios</div></div>
+        <div class="card elev-sm stat-cell"><div class="lbl">Cada ${distUnitLabel()} te cuesta</div><div class="val">${costoReal.costoPorKmUso?fmt.money(costPerDistToDisplay(costoReal.costoPorKmUso)):(costPerKm?fmt.money(costPerDistToDisplay(costPerKm)):'—')}</div><div class="ctx">Combustible + consumibles · ${fmt.int(distToDisplay(avgDailyKm()))} ${distUnitLabel()} diarios</div></div>
         <div class="card elev-sm stat-cell"><div class="lbl">Con el tanque lleno llegas a</div><div class="val">${rangoTanque?fmt.int(distToDisplay(rangoTanque)):'—'} ${distUnitLabel()}</div><div class="ctx">${diasAutonomia?'unos '+diasAutonomia+' días como manejas hoy':'—'}</div></div>
         <div class="card elev-sm stat-cell"><div class="lbl">Gasto del mes</div><div class="val">${fmt.money(gastoMes)}</div><div class="ctx">${thisMonthRecs.length} tanqueo${thisMonthRecs.length!==1?'s':''} este mes</div></div>
         <div class="card elev-sm stat-cell"><div class="lbl">Proyección mensual</div><div class="val">${monthlyEst?fmt.money(monthlyEst):'—'}</div><div class="ctx">al ritmo de los últimos tanqueos</div></div>
@@ -1379,9 +1487,11 @@ function buildSparkline(vals, avg){
   const last = pts[pts.length-1];
   return `<svg class="svgchart" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" style="height:84px" role="img" aria-label="Tendencia de rendimiento">
     <line x1="0" y1="${avgY}" x2="${W}" y2="${avgY}" stroke="var(--color-divider)" stroke-width="1" stroke-dasharray="3 4"/>
-    <polygon points="${area}" fill="color-mix(in srgb, var(--color-accent) 14%, transparent)"/>
-    <polyline points="${line}" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
-    <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--color-accent)"/>
+    <g class="chart-reveal">
+      <polygon points="${area}" fill="color-mix(in srgb, var(--color-accent) 14%, transparent)"/>
+      <polyline points="${line}" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+    </g>
+    <circle class="chart-dot" cx="${last[0]}" cy="${last[1]}" r="4" fill="var(--color-accent)"/>
   </svg>`;
 }
 
@@ -1549,10 +1659,12 @@ function mantResumenCard(){
 
 function renderMantenimiento(){
   const el = document.getElementById('mantenimiento-body');
-  const tipos = ['soat','tecnomecanica','seguro','aceite'];
+  // Dos grupos distintos: los papeles vencen por fecha, el mantenimiento se mide por kilometraje
+  const TIPOS_PAPELES = ['soat','tecnomecanica','seguro'];
+  const TIPOS_MANT = ['aceite'];
   const byTipo = Object.fromEntries(mantenimiento.map(m=>[m.tipo,m]));
 
-  const cards = tipos.map(tipo=>{
+  const cardDe = (tipo)=>{
     const m = byTipo[tipo];
     if(!m) return mantSetupCard(tipo);
     const tag = mantEstadoTag(m);
@@ -1585,11 +1697,13 @@ function renderMantenimiento(){
         <button class="btn btn-ghost" style="color:var(--danger);margin-left:auto" onclick="deleteMant('${tipo}')">Borrar</button>
       </div>
     </div>`;
-  }).join('');
+  };
+  const cardsPapeles = TIPOS_PAPELES.map(cardDe).join('');
+  const cardsMant = TIPOS_MANT.map(cardDe).join('');
 
   // Lo que cuesta tener el carro
-  const statKmL = statAvgKmL();
-  const {combMensual, papelesMensual, mantMensual, mantEsReal, costoRealMensual, costoRealPorKm} = costoRealDesglose();
+  const {combMensual, papelesMensual, mantMensual, consumiblesMensual, reparacionesMensual,
+         consumiblesEsReal, costoRealMensual, costoRealPorKm, costoPorKmUso} = costoRealDesglose();
   const pctComb = costoRealMensual>0 ? Math.round((combMensual/costoRealMensual)*100) : 0;
   const pctPapeles = costoRealMensual>0 ? Math.round((papelesMensual/costoRealMensual)*100) : 0;
   const pctMant = Math.max(0,100-pctComb-pctPapeles);
@@ -1599,7 +1713,16 @@ function renderMantenimiento(){
       <button class="btn btn-primary" onclick="openPagoModal('mantenimiento')">Registrar mantenimiento</button>
       <button class="btn btn-secondary" onclick="openPagoModal('papeles')">Otro pago</button>
     </div>
-    <div class="grid-auto-290">${cards}</div>
+
+    <div class="sec-group">
+      <div class="sec-head"><h5>Papeles y seguros</h5><span>Vencen por fecha</span></div>
+      <div class="grid-auto-290">${cardsPapeles}</div>
+    </div>
+
+    <div class="sec-group">
+      <div class="sec-head"><h5>Mantenimiento</h5><span>Se mide por kilometraje</span></div>
+      <div class="grid-auto-290">${cardsMant}</div>
+    </div>
 
     <div class="card elev-sm" style="padding:22.4px;gap:11.2px">
       <h5>Lo que cuesta tener el carro</h5>
@@ -1616,11 +1739,20 @@ function renderMantenimiento(){
       <div class="grid-auto-180">
         <div class="stat-cell sm" style="padding:0"><div class="lbl">Combustible / mes</div><div class="val" style="font-size:20px">${fmt.money(combMensual)}</div></div>
         <div class="stat-cell sm" style="padding:0"><div class="lbl">Papeles y seguro / mes</div><div class="val" style="font-size:20px">${fmt.money(papelesMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl">Mantenimiento / mes</div><div class="val" style="font-size:20px">${fmt.money(mantMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Consumibles / mes</div><div class="val" style="font-size:20px">${fmt.money(consumiblesMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Reparaciones / mes</div><div class="val" style="font-size:20px">${fmt.money(reparacionesMensual)}</div></div>
         <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Total real / mes</div><div class="val" style="font-size:20px">${fmt.money(costoRealMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Costo real / ${distUnitLabel()}</div><div class="val" style="font-size:20px">${costoRealPorKm?fmt.money(costPerDistToDisplay(costoRealPorKm)):'—'}</div></div>
       </div>
-      <div style="font-size:11px;color:var(--color-text-dim)">Incluye combustible, SOAT, seguro y ${mantEsReal?'los mantenimientos que registraste':'el mantenimiento estimado por kilometraje'} — no solo la gasolina.</div>
+      <div class="hr"></div>
+      <div class="grid-auto-180">
+        <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Cada ${distUnitLabel()} que manejas</div>
+          <div class="val" style="font-size:20px">${costoPorKmUso?fmt.money(costPerDistToDisplay(costoPorKmUso)):'—'}</div>
+          <div class="ctx">combustible + consumibles</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Costo total / ${distUnitLabel()}</div>
+          <div class="val" style="font-size:20px">${costoRealPorKm?fmt.money(costPerDistToDisplay(costoRealPorKm)):'—'}</div>
+          <div class="ctx">repartiendo también papeles y reparaciones</div></div>
+      </div>
+      <div style="font-size:11px;color:var(--color-text-dim);text-wrap:pretty">Solo los <b>consumibles</b> (aceite, filtros, llantas, frenos) encarecen el kilómetro, porque se gastan con el uso${consumiblesEsReal?'':' — mientras no registres ninguno se usa el estimado del aceite por intervalo'}. Los papeles van por fecha y las reparaciones son hechos puntuales: cuentan en el total, no en el costo por ${distUnitLabel()}.</div>
     </div>
 
     ${tablaPapeles()}
@@ -1656,21 +1788,26 @@ function tablaPapeles(){
 function tablaMantenimientos(){
   const filas = pagos.filter(p=>pagoCategoria(p)==='mantenimiento');
   const total = filas.reduce((s,p)=>s+(p.valor||0),0);
+  const totalCons = filas.filter(esConsumible).reduce((s,p)=>s+(p.valor||0),0);
   return `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
     <div style="padding:0 22.4px 8.4px;display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
       <h5 style="margin:0">Mantenimientos realizados</h5>
-      <span style="font-size:11px;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total':''}</span>
+      <span style="font-size:11px;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total · '+fmt.money(totalCons)+' en consumibles':''}</span>
     </div>
-    <div class="tbl-wrap"><table class="table table-stack" style="min-width:560px">
-      <thead><tr><th>Concepto</th><th class="num">Kilometraje</th><th>Detalle</th><th class="num">Valor</th><th class="acts"></th></tr></thead>
-      <tbody>${filas.length ? filas.map(p=>`<tr>
+    <div class="tbl-wrap"><table class="table table-stack" style="min-width:620px">
+      <thead><tr><th>Concepto</th><th>Tipo</th><th class="num">Kilometraje</th><th>Detalle</th><th class="num">Valor</th><th class="acts"></th></tr></thead>
+      <tbody>${filas.length ? filas.map(p=>{
+        const cons = esConsumible(p);
+        return `<tr>
         <td class="stack-title">${p.concepto}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(p.fecha)}</div></td>
+        <td data-label="Tipo"><span class="tag ${cons?'tag-accent':'tag-neutral'}">${cons?'consumible':'reparación'}</span></td>
         <td class="num" data-label="Kilometraje">${p.km?fmt.int(distToDisplay(p.km))+' '+distUnitLabel():'—'}</td>
         <td data-label="Detalle" style="color:var(--color-text-dim)">${p.detalle||'—'}</td>
         <td class="num" data-label="Valor">${fmt.money(p.valor)}</td>
         <td class="acts"><span class="acts-wrap"><button class="btn-icon" onclick="deletePago('${p.id}')" title="Borrar" aria-label="Borrar mantenimiento">${ICONO_BORRAR}</button></span></td>
-      </tr>`).join('') : `<tr><td colspan="5" style="text-align:center;color:var(--color-text-dimmer)">Sin mantenimientos registrados — usa "Registrar un pago"</td></tr>`}</tbody>
+      </tr>`;}).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--color-text-dimmer)">Sin mantenimientos registrados — usa "Registrar mantenimiento"</td></tr>`}</tbody>
     </table></div>
+    ${filas.length?`<div style="padding:11.2px 22.4px 5.6px;font-size:11px;color:var(--color-text-dim)">Solo los marcados como <b>consumible</b> entran en el costo por ${distUnitLabel()}.</div>`:''}
   </div>`;
 }
 
@@ -1730,7 +1867,10 @@ function editMant(tipo, modo='editar'){
       ${kmFieldHtml('al iniciar')}${costoFieldHtml}`;
   } else if(tipo==='aceite'){
     title = renovar ? 'Registrar cambio de aceite' : 'Editar cambio de aceite';
+    // El vencimiento del aceite se calcula por kilometraje, pero la fecha también se guarda:
+    // es la que queda en el histórico de pagos y sirve para saber cuándo se hizo.
     html = `
+      <div class="field"><label>Fecha del cambio</label><input class="input" type="date" id="m-fecha" value="${m.fechaBase||hoy}" required/></div>
       <div class="field"><label>Kilometraje del cambio (${distUnitLabel()})</label><input class="input" type="text" inputmode="numeric" id="m-km" value="${m.kmBase?miles(String(Math.round(distToDisplay(m.kmBase)))):''}" required/></div>
       <div class="field"><label>Tipo de aceite</label><select class="input" id="m-oiltype">
         ${Object.entries(OIL_TYPES).map(([k,v])=>`<option value="${k}" ${m.oilType===k?'selected':''}>${v.label||k} (cada ${v.km.toLocaleString()} km)</option>`).join('')}
@@ -1774,17 +1914,19 @@ document.getElementById('mant-form').addEventListener('submit', async e=>{
     } else if(tipo==='aceite'){
       const oilType = document.getElementById('m-oiltype').value||'semisintetico';
       const kmBase = Math.round(distFromDisplay(num(kmEl.value)))||0;
-      await mantRef().doc('aceite').set({tipo:'aceite',modo:'kilometraje',kmBase,intervaloKm:(OIL_TYPES[oilType]||OIL_TYPES.semisintetico).km,oilType,costoEstimado:costo,periodicidad:'porKm'});
+      await mantRef().doc('aceite').set({tipo:'aceite',modo:'kilometraje',kmBase,fechaBase:fechaEl.value,intervaloKm:(OIL_TYPES[oilType]||OIL_TYPES.semisintetico).km,oilType,costoEstimado:costo,periodicidad:'porKm'});
     }
     if(quierePago){
-      // El aceite es mantenimiento (se rige por km); SOAT/tecno/seguro son papeles (por fecha)
+      // El aceite es mantenimiento consumible (se gasta con los km); SOAT/tecno/seguro son
+      // papeles, que van por fecha y no encarecen el kilómetro recorrido.
       const esMant = tipo==='aceite';
       await pagosRef().add({
-        fecha: esMant ? new Date().toISOString().slice(0,10) : fechaEl.value,
+        fecha: fechaEl.value,
         concepto: mantLabel(tipo),
         detalle: '',
         valor: costo,
         categoria: esMant ? 'mantenimiento' : 'papeles',
+        consumible: esMant,
         km: kmRegistro || null,
       });
     }
@@ -1811,18 +1953,23 @@ function openPagoModal(categoria='mantenimiento'){
   const odo = records.length ? records[records.length-1].odometer : null;
   document.getElementById('p-km').value = odo ? miles(String(Math.round(distToDisplay(odo)))) : '';
   document.querySelectorAll('#seg-pago-cat .seg-opt').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.val===categoria)));
+  document.querySelectorAll('#seg-pago-consumible .seg-opt').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.val==='si')));
   syncPagoCatUI();
   openDialog('pago-modal');
 }
-// El kilometraje solo aplica a mantenimientos (los papeles se rigen por fecha)
+// El kilometraje y la distinción consumible/reparación solo aplican a mantenimientos
+// (los papeles se rigen por fecha y nunca entran en el costo por km).
 function syncPagoCatUI(){
   const cat = document.querySelector('#seg-pago-cat .seg-opt[aria-pressed="true"]')?.dataset.val || 'mantenimiento';
-  document.getElementById('p-km-field').style.display = cat==='mantenimiento' ? '' : 'none';
+  const esMant = cat==='mantenimiento';
+  document.getElementById('p-km-field').style.display = esMant ? '' : 'none';
+  document.getElementById('p-tipo-mant-field').style.display = esMant ? '' : 'none';
   document.getElementById('p-km-label').textContent = `Kilometraje del mantenimiento (${distUnitLabel()})`;
-  document.getElementById('p-concepto').placeholder = cat==='mantenimiento'
+  document.getElementById('p-concepto').placeholder = esMant
     ? 'Cambio de aceite, filtros, llantas…' : 'SOAT, tecnomecánica, seguro…';
 }
 bindSeg('seg-pago-cat', ()=>syncPagoCatUI());
+bindSeg('seg-pago-consumible');
 document.getElementById('pago-form').addEventListener('submit', async e=>{
   e.preventDefault();
   const categoria = document.querySelector('#seg-pago-cat .seg-opt[aria-pressed="true"]')?.dataset.val || 'mantenimiento';
@@ -1831,9 +1978,13 @@ document.getElementById('pago-form').addEventListener('submit', async e=>{
   const detalle=document.getElementById('p-detalle').value.trim();
   const valor=num(document.getElementById('p-valor').value);
   const kmVal=num(document.getElementById('p-km').value);
-  const km = (categoria==='mantenimiento' && kmVal) ? Math.round(distFromDisplay(kmVal)) : null;
+  const esMant = categoria==='mantenimiento';
+  const km = (esMant && kmVal) ? Math.round(distFromDisplay(kmVal)) : null;
+  const consumible = esMant
+    ? document.querySelector('#seg-pago-consumible .seg-opt[aria-pressed="true"]')?.dataset.val==='si'
+    : false;
   if(!fecha||!concepto||!valor){ toast('Completa fecha, concepto y valor','err'); return; }
-  try{ await pagosRef().add({fecha,concepto,detalle,valor,categoria,km}); closeDialog('pago-modal'); toast('Pago registrado'); }
+  try{ await pagosRef().add({fecha,concepto,detalle,valor,categoria,km,consumible}); closeDialog('pago-modal'); toast('Pago registrado'); }
   catch{ toast('Error al guardar','err'); }
 });
 attachFormatter(document.getElementById('p-valor'), miles);
@@ -1845,6 +1996,17 @@ function pagoCategoria(p){
   const c = (p.concepto||'').toLowerCase();
   return (c.includes('soat')||c.includes('tecno')||c.includes('seguro')||c.includes('poliza')||c.includes('póliza'))
     ? 'papeles' : 'mantenimiento';
+}
+
+// Consumible = se gasta con los kilómetros (aceite, filtros, llantas, frenos…), así que sí
+// encarece cada km recorrido. Una reparación o mejora es un hecho puntual: no depende de
+// cuánto manejes, por eso no entra en el costo por km.
+const CONSUMIBLE_KEYWORDS = ['aceite','filtro','llanta','neumatic','neumátic','pastilla','freno',
+  'buji','bují','correa','embrague','clutch','alineac','balanceo','refrigerante','sincroniz'];
+function esConsumible(p){
+  if(typeof p.consumible === 'boolean') return p.consumible;   // elección explícita del usuario
+  const txt = ((p.concepto||'')+' '+(p.detalle||'')).toLowerCase();
+  return CONSUMIBLE_KEYWORDS.some(k=>txt.includes(k));
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -2032,10 +2194,12 @@ function buildLineChart(vals){
     <line x1="0" y1="40" x2="${W}" y2="40" stroke="var(--color-divider)" stroke-width="1"/>
     <line x1="0" y1="100" x2="${W}" y2="100" stroke="var(--color-divider)" stroke-width="1" stroke-dasharray="3 5"/>
     <line x1="0" y1="160" x2="${W}" y2="160" stroke="var(--color-divider)" stroke-width="1"/>
-    <polygon points="${area}" fill="color-mix(in srgb, var(--color-accent) 12%, transparent)"/>
-    <polyline points="${line}" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linejoin="round"/>
-    ${circles}
-    <circle cx="${last[0]}" cy="${last[1]}" r="5" fill="var(--color-accent)"/>
+    <g class="chart-reveal">
+      <polygon points="${area}" fill="color-mix(in srgb, var(--color-accent) 12%, transparent)"/>
+      <polyline points="${line}" fill="none" stroke="var(--color-accent)" stroke-width="2.5" stroke-linejoin="round"/>
+      ${circles}
+    </g>
+    <circle class="chart-dot" cx="${last[0]}" cy="${last[1]}" r="5" fill="var(--color-accent)"/>
   </svg>`;
 }
 function buildCostBars(recs){
