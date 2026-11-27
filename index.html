@@ -95,6 +95,8 @@ img.lighten{mix-blend-mode:lighten}
   cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:38px;white-space:nowrap;transition:background .15s,color .15s,opacity .15s;
 }
+/* En pantallas táctiles los 38px quedan por debajo del objetivo mínimo recomendado (44px) */
+@media(max-width:760px){ .btn{min-height:44px} .gl-chip{min-height:44px} .mas-opciones > summary{min-height:44px} }
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn-primary{background:transparent;color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
 .btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--color-accent) 14%, transparent)}
@@ -190,6 +192,12 @@ img.lighten{mix-blend-mode:lighten}
 /* Casilla visible dentro de los diálogos (la regla .radio input de Nocturne oculta los nativos) */
 .check-row{display:flex;align-items:center;gap:8.4px;cursor:pointer;font-size:13px;min-height:44px}
 .check-row input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--color-accent);cursor:pointer}
+/* Bloque plegable para los campos que casi nunca se tocan */
+.mas-opciones{border-top:1px solid var(--color-divider);padding-top:8.4px}
+.mas-opciones > summary{cursor:pointer;font-size:13px;color:var(--color-accent);list-style:none;min-height:44px;display:flex;align-items:center;gap:6px}
+.mas-opciones > summary::-webkit-details-marker{display:none}
+.mas-opciones > summary::before{content:'▸';transition:transform .2s}
+.mas-opciones[open] > summary::before{transform:rotate(90deg)}
 .dialog-sub{font-size:13px;color:var(--color-text-dim);margin-top:0}
 .dialog-actions{display:flex;gap:8.4px;flex-direction:column}
 @media(min-width:480px){.dialog-actions{flex-direction:row-reverse}}
@@ -307,8 +315,9 @@ nav.gl-nav{display:flex;gap:2.8px;flex-wrap:wrap}
   border-radius:8px;font-size:10px;font-weight:600;cursor:pointer;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-/* Con 6 pestañas, en pantallas muy angostas se achica la etiqueta antes que recortarla */
-@media(max-width:380px){ .bn-item{font-size:9px} .bn-item svg{width:18px;height:18px} }
+/* Con 7 pestañas hay que apretar la etiqueta en pantallas angostas antes que recortarla */
+@media(max-width:430px){ .bn-item{font-size:9px;gap:1px} .bn-item svg{width:18px;height:18px} }
+@media(max-width:350px){ .bn-item{font-size:8px} .bn-item svg{width:17px;height:17px} }
 .bn-item svg{flex-shrink:0}
 .bn-item[aria-current="page"]{color:var(--color-accent)}
 @media(max-width:760px){
@@ -472,10 +481,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 
 /* Barra apilada de costos */
 .stackbar{display:flex;height:28px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--color-divider)}
-.stackbar .seg1{background:var(--color-accent);color:var(--color-accent-900);font-size:11px;padding-left:8.4px;display:flex;align-items:center;white-space:nowrap;overflow:hidden}
+.stackbar .seg1{background:var(--color-accent)}
 .stackbar .seg2{background:var(--color-accent-700)}
 .stackbar .seg3{background:var(--color-neutral-800)}
-.legend{display:flex;gap:16.8px;flex-wrap:wrap;font-size:11px;color:var(--color-text-dim)}
+.legend{display:flex;gap:11.2px 16.8px;flex-wrap:wrap;font-size:11px;color:var(--color-text-dim)}
 .legend .sw{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:-1px}
 
 /* Barras costo/tanqueo (Análisis) */
@@ -583,6 +592,7 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
     <nav class="gl-nav" id="gl-nav" aria-label="Navegación principal">
       <button class="gl-tab" data-view="resumen" aria-current="page">Resumen</button>
       <button class="gl-tab" data-view="historial">Historial</button>
+      <button class="gl-tab" data-view="viajes">Viajes</button>
       <button class="gl-tab" data-view="precios">Precios</button>
       <button class="gl-tab" data-view="mantenimiento">Mantenimiento</button>
       <button class="gl-tab" data-view="analisis">Análisis</button>
@@ -601,6 +611,8 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
     <section class="view active" id="view-resumen"><div id="resumen-body"></div></section>
     <!-- ── HISTORIAL ── -->
     <section class="view" id="view-historial"><div id="historial-body"></div></section>
+    <!-- ── VIAJES ── -->
+    <section class="view" id="view-viajes"><div id="viajes-body"></div></section>
     <!-- ── PRECIOS ── -->
     <section class="view" id="view-precios"><div id="precios-body"></div></section>
     <!-- ── MANTENIMIENTO ── -->
@@ -619,6 +631,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
     <button class="bn-item" data-view="historial">
       <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M136,80v43.72l36.44,21.86a8,8,0,0,1-8.88,13.32l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48a95.44,95.44,0,0,0-67.88,28.11C52.6,67.14,45,74.68,37.63,82.35L32.15,63.74a8,8,0,0,0-15.36,4.52L28.62,107.9a8,8,0,0,0,9.9,5.4l39.75-11.9a8,8,0,1,0-4.58-15.34l-19.55,5.85C71.13,74.7,97.7,48,128,48a80,80,0,1,1-76.31,104.79,8,8,0,1,0-15.19,5A96,96,0,1,0,128,32Z"/></svg>
       Historial
+    </button>
+    <button class="bn-item" data-view="viajes">
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M240,112H229.2L201.42,49.5A16,16,0,0,0,186.8,40H69.2a16,16,0,0,0-14.62,9.5L26.8,112H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16V192h96v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V128h8a8,8,0,0,0,0-16ZM69.2,56H186.8l24.89,56H44.31ZM64,208H40V192H64Zm128,0V192h24v16Zm24-32H40V128H216ZM56,152a8,8,0,0,1,8-8H88a8,8,0,0,1,0,16H64A8,8,0,0,1,56,152Zm104,0a8,8,0,0,1,8-8h24a8,8,0,0,1,0,16H168A8,8,0,0,1,160,152Z"/></svg>
+      Viajes
     </button>
     <button class="bn-item" data-view="precios">
       <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm12,143.6V176a12,12,0,0,1-24,0v-8.1a35.68,35.68,0,0,1-22.1-15.6,12,12,0,0,1,20.4-12.6c2,3.3,6.1,5.3,10.7,5.3h8.6c6,0,10.9-4.1,10.9-9.1s-4.9-9.1-10.9-9.1H121.4c-19.2,0-34.9-14.4-34.9-32.1,0-15.4,11.9-28.3,27.5-31.4V56a12,12,0,0,1,24,0v7.5a35.68,35.68,0,0,1,22.1,15.6,12,12,0,0,1-20.4,12.6c-2-3.3-6.1-5.3-10.7-5.3h-8.6c-6,0-10.9,4.1-10.9,9.1s4.9,9.1,10.9,9.1h12.2c19.2,0,34.9,14.4,34.9,32.1C167.5,151.6,155.6,164.5,140,167.6Z"/></svg>
@@ -732,18 +748,36 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 <div class="dialog-backdrop" id="viaje-modal" role="dialog" aria-modal="true" aria-labelledby="viaje-modal-title">
   <div class="dialog elev-lg">
     <h3 class="dialog-title" id="viaje-modal-title">Registrar un viaje</h3>
+    <div class="dialog-sub">El combustible se estima con tu consumo promedio.</div>
     <form id="viaje-form" style="display:flex;flex-direction:column;gap:11.2px">
       <div class="field"><label>Ruta</label><input class="input" type="text" id="v-ruta" required maxlength="60" placeholder="Bogotá → Girardot"/></div>
       <div class="grid-2">
         <div class="field"><label id="v-dist-label">Distancia</label><input class="input" type="text" inputmode="decimal" id="v-distancia" required/></div>
-        <div class="field"><label id="v-rend-label">Rendimiento (opcional)</label><input class="input" type="text" inputmode="decimal" id="v-rendimiento"/></div>
+        <div class="field"><label>Fecha del viaje</label><input class="input" type="date" id="v-inicio" required/></div>
       </div>
+      <label class="check-row"><input type="checkbox" id="v-ida-vuelta"/>
+        <span>Ida y vuelta (se cuenta el doble de distancia)</span></label>
       <div class="grid-2">
-        <div class="field"><label>Fecha inicio</label><input class="input" type="date" id="v-inicio" required/></div>
-        <div class="field"><label>Fecha fin (opcional)</label><input class="input" type="date" id="v-fin"/></div>
+        <div class="field"><label>Peajes</label><input class="input" type="text" inputmode="numeric" id="v-peajes" placeholder="0"/></div>
+        <div class="field"><label>Pago de la empresa</label><input class="input" type="text" inputmode="numeric" id="v-pago" placeholder="0"/></div>
       </div>
+      <div class="preview-box" id="v-preview">
+        <div class="kick">Cuentas del viaje</div>
+        <div class="body" id="v-preview-body">Escribe la distancia para estimar el combustible.</div>
+      </div>
+      <details class="mas-opciones">
+        <summary>Más opciones</summary>
+        <div style="display:flex;flex-direction:column;gap:11.2px;padding-top:11.2px">
+          <div class="grid-2">
+            <div class="field"><label id="v-rend-label">Rendimiento (opcional)</label><input class="input" type="text" inputmode="decimal" id="v-rendimiento"/>
+              <div class="field-hint" id="v-rend-hint"></div></div>
+            <div class="field"><label>Fecha fin (opcional)</label><input class="input" type="date" id="v-fin"/></div>
+          </div>
+          <div class="field"><label>Notas</label><input class="input" type="text" id="v-notas" maxlength="100" placeholder="Opcional"/></div>
+        </div>
+      </details>
       <div class="dialog-actions">
-        <button type="submit" class="btn btn-primary">Guardar viaje</button>
+        <button type="submit" class="btn btn-primary" id="v-btn">Guardar viaje</button>
         <button type="button" class="btn btn-secondary" onclick="closeDialog('viaje-modal')">Cancelar</button>
       </div>
     </form>
@@ -909,6 +943,14 @@ function effToDisplay(kmL){
   if(cfg.distUnit==='mi') v = v/KM_PER_MI;
   if(cfg.volUnit==='gal') v = v*L_PER_GAL;
   return v;
+}
+// Inverso exacto de effToDisplay: rendimiento escrito en la unidad activa -> km/L canónico
+function effFromDisplay(v){
+  if(v==null || !isFinite(v)) return null;
+  let kmL = v;
+  if(cfg.distUnit==='mi') kmL = kmL*KM_PER_MI;
+  if(cfg.volUnit==='gal') kmL = kmL/L_PER_GAL;
+  return kmL;
 }
 // costo/km canónico -> costo/unidad de distancia activa
 function costPerDistToDisplay(costPerKm){
@@ -1309,13 +1351,14 @@ function renderView(){
   if(loading){ renderSkeletons(); return; }
   if(activeView==='resumen') renderResumen();
   else if(activeView==='historial') renderHistorial();
+  else if(activeView==='viajes') renderViajes();
   else if(activeView==='precios') renderPrecios();
   else if(activeView==='mantenimiento') renderMantenimiento();
   else if(activeView==='analisis') renderAnalisis();
   else if(activeView==='ajustes') renderAjustes();
 }
 function renderSkeletons(){
-  const ids=['resumen-body','historial-body','precios-body','mantenimiento-body','analisis-body','ajustes-body'];
+  const ids=['resumen-body','historial-body','viajes-body','precios-body','mantenimiento-body','analisis-body','ajustes-body'];
   ids.forEach(id=>{
     document.getElementById(id).innerHTML =
       '<div class="grid-auto-330"><div class="card elev-sm" style="padding:22.4px;gap:11.2px"><div class="skeleton" style="height:18px;width:60%"></div><div class="skeleton" style="height:64px;width:40%"></div><div class="skeleton" style="height:14px;width:90%"></div></div>'
@@ -1498,7 +1541,6 @@ function buildSparkline(vals, avg){
 /* ════════════════════════════════════════════════════════════════
    HISTORIAL
 ════════════════════════════════════════════════════════════════ */
-let historialTab = 'tanqueos';
 function renderHistorial(){
   const el = document.getElementById('historial-body');
   const avgKmL = statAvgKmL();
@@ -1507,17 +1549,13 @@ function renderHistorial(){
   el.innerHTML = `
     <div class="view-hdr">
       <h4>Historial · ${records.length} tanqueo${records.length!==1?'s':''}</h4>
-      <button class="gl-chip" id="tab-tanqueos" aria-pressed="${historialTab==='tanqueos'}">Tanqueos</button>
-      <button class="gl-chip" id="tab-viajes" aria-pressed="${historialTab==='viajes'}">Viajes</button>
       <button class="btn btn-secondary" onclick="exportCSV()">Exportar CSV</button>
     </div>
     <div id="historial-content"></div>
   `;
-  document.getElementById('tab-tanqueos').onclick=()=>{historialTab='tanqueos';renderHistorial();};
-  document.getElementById('tab-viajes').onclick=()=>{historialTab='viajes';renderHistorial();};
 
   const content = document.getElementById('historial-content');
-  if(historialTab==='tanqueos'){
+  {
     if(!records.length){ content.innerHTML = emptyState('No hay tanqueos registrados todavía.'); return; }
     const rev = [...records].reverse();
     content.innerHTML = `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
@@ -1544,17 +1582,6 @@ function renderHistorial(){
           </tr>`;
         }).join('')}</tbody>
       </table></div>
-    </div>`;
-  } else {
-    content.innerHTML = `<div class="card elev-sm" style="padding:16.8px 22.4px;gap:8.4px">
-      <h5>Viajes registrados</h5>
-      ${viajes.length ? viajes.map(v=>`<div class="gl-row" style="display:flex;align-items:center;gap:11.2px;padding:8.4px 0;flex-wrap:wrap">
-        <div style="flex:1;min-width:180px;font-size:14px">${v.ruta}</div>
-        <div style="font-size:13px;color:var(--color-text-dim)">${fmt.n(distToDisplay(v.distancia),0)} ${distUnitLabel()} · ${fmt.dateShort(v.fechaInicio)}${v.fechaFin?'–'+fmt.dateShort(v.fechaFin):''}</div>
-        <span class="tag tag-neutral">${v.rendimiento?fmt.n(effToDisplay(v.rendimiento))+' '+effUnitLabel():'sin dato'}</span>
-        <button class="btn-icon" onclick="deleteViaje('${v.id}')" aria-label="Eliminar viaje"><svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16"/></svg></button>
-      </div>`).join('') : `<div style="font-size:13px;color:var(--color-text-dimmer)">No hay viajes registrados.</div>`}
-      <button class="btn btn-secondary btn-block" onclick="openViajeModal()">Registrar un viaje</button>
     </div>`;
   }
 }
@@ -1727,12 +1754,13 @@ function renderMantenimiento(){
     <div class="card elev-sm" style="padding:22.4px;gap:11.2px">
       <h5>Lo que cuesta tener el carro</h5>
       <div style="font-size:13px;color:var(--color-text-dim)">Combustible más papeles y mantenimiento, repartidos por mes.</div>
-      <div class="stackbar">
-        <div class="seg1" style="flex:${pctComb}">${pctComb>15?'Combustible '+pctComb+'%':''}</div>
+      <div class="stackbar" role="img" aria-label="Combustible ${pctComb}%, papeles ${pctPapeles}%, mantenimiento ${pctMant}%">
+        <div class="seg1" style="flex:${pctComb}"></div>
         <div class="seg2" style="flex:${pctPapeles}"></div>
         <div class="seg3" style="flex:${pctMant}"></div>
       </div>
       <div class="legend">
+        <span><span class="sw" style="background:var(--color-accent)"></span>Combustible ${pctComb}%</span>
         <span><span class="sw" style="background:var(--color-accent-700)"></span>Papeles y seguro ${pctPapeles}%</span>
         <span><span class="sw" style="background:var(--color-neutral-800)"></span>Mantenimiento ${pctMant}%</span>
       </div>
@@ -1761,6 +1789,7 @@ function renderMantenimiento(){
 }
 
 const ICONO_BORRAR = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M19 7l-.867 12.142A2 2 0 0 1 16.138 21H7.862a2 2 0 0 1-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v3M4 7h16"/></svg>`;
+const ICONO_EDITAR = `<svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4Z"/></svg>`;
 
 // Renovaciones de SOAT, tecnomecánica y seguro — se rigen por fecha, así que no llevan km
 function tablaPapeles(){
@@ -2019,6 +2048,111 @@ function precioDisplay(r){
   const porLitro = precioPorLitro(r);
   if(porLitro==null) return null;
   return cfg.volUnit==='gal' ? porLitro*L_PER_GAL : porLitro;
+}
+
+/* ════════════════════════════════════════════════════════════════
+   VIAJES — costo estimado, peajes y cuánto cubre la empresa
+════════════════════════════════════════════════════════════════ */
+function mesClave(d){ const f=parseTs(d); return f&&!isNaN(f) ? `${f.getFullYear()}-${String(f.getMonth()+1).padStart(2,'0')}` : null; }
+function mesNombre(clave){
+  const [a,m]=clave.split('-');
+  const s = new Date(+a,+m-1,1).toLocaleDateString('es-CO',{month:'long',year:'numeric'});
+  return s.charAt(0).toUpperCase()+s.slice(1);   // "Noviembre de 2026", no "Noviembre De 2026"
+}
+// Los litros de un viaje son una ESTIMACIÓN, no una cantidad medida en el surtidor:
+// mostrarlos con 3 decimales aparenta una precisión que no existe.
+const fmtVolEst = (L)=> L==null||!isFinite(L) ? '—' : fmt.n(volToDisplay(L),1);
+
+function renderViajes(){
+  const el = document.getElementById('viajes-body');
+  const hdr = `<div class="view-hdr"><h4>Viajes</h4>
+      <button class="btn btn-primary" onclick="openViajeModal()">Registrar viaje</button>
+    </div>`;
+  if(!viajes.length){
+    el.innerHTML = hdr + emptyState('Aún no registras viajes. Anota la ruta y la distancia: el combustible se estima solo con tu consumo promedio, y puedes sumarle peajes y lo que te paga la empresa.');
+    return;
+  }
+
+  const conCuentas = viajes.map(v=>({v, c:viajeCuentas(v)}))
+    .sort((a,b)=> (parseTs(b.v.fechaInicio)||0) - (parseTs(a.v.fechaInicio)||0));
+
+  // Mes en curso: es la cuenta que importa para saber qué parte del combustible cubre la empresa
+  const mesActual = mesClave(new Date());
+  const delMes = conCuentas.filter(x=>mesClave(x.v.fechaInicio)===mesActual);
+  const sum = (lista,f)=>lista.reduce((s,x)=>s+(f(x)||0),0);
+
+  const pagoMes   = sum(delMes, x=>x.c.pagoEmpresa);
+  const combMes   = sum(delMes, x=>x.c.costoComb);
+  const peajesMes = sum(delMes, x=>x.c.peajes);
+  const costoMes  = combMes + peajesMes;
+  const balanceMes = pagoMes - costoMes;
+  const litrosMes = sum(delMes, x=>x.c.litros);
+
+  // Cuánto del combustible del MES (todo tu gasto, no solo el de viajes) cubre la empresa
+  const {combMensual} = costoRealDesglose();
+  const pctCubierto = combMensual>0 ? Math.min(100, Math.round((pagoMes/combMensual)*100)) : 0;
+  const precioL = precioLitroReferencia();
+  const litrosCubiertos = (precioL && precioL>0) ? pagoMes/precioL : null;
+  const debesPagar = Math.max(0, combMensual - pagoMes);
+
+  const resumenCard = `
+    <div class="card elev-sm hero-card">
+      <div class="card-kicker">Lo que cubre la empresa este mes</div>
+      <div class="hero-num"><span class="hero-big" style="font-size:52px">${pctCubierto}%</span><span class="hero-unit">de tu combustible</span></div>
+      <p class="hero-copy">${delMes.length
+        ? `Con ${fmt.money(pagoMes)} de ${delMes.length} viaje${delMes.length!==1?'s':''} en ${mesNombre(mesActual)}${litrosCubiertos?` te alcanza para <b>${fmtVolEst(litrosCubiertos)} ${volUnitLabel()}</b>`:''}.
+           Tu combustible del mes ronda ${fmt.money(combMensual)}, así que <span class="hl">${debesPagar>0?`pones ${fmt.money(debesPagar)} de tu bolsillo`:'queda cubierto completo'}</span>.`
+        : `No hay viajes registrados en ${mesNombre(mesActual)}. Registra uno para ver cuánto te cubre la empresa.`}</p>
+      <div class="progress-track" style="height:8px"><div class="progress-fill" style="width:${pctCubierto}%"></div></div>
+    </div>`;
+
+  const cifras = `
+    <div class="grid-auto-190">
+      <div class="card elev-sm stat-cell"><div class="lbl">Te paga la empresa</div><div class="val">${fmt.money(pagoMes)}</div><div class="ctx">${delMes.length} viaje${delMes.length!==1?'s':''} este mes</div></div>
+      <div class="card elev-sm stat-cell"><div class="lbl">Combustible de viajes</div><div class="val">${fmt.money(combMes)}</div><div class="ctx">${litrosMes?fmtVolEst(litrosMes)+' '+volUnitLabel():'—'} estimados</div></div>
+      <div class="card elev-sm stat-cell"><div class="lbl">Peajes</div><div class="val">${fmt.money(peajesMes)}</div><div class="ctx">en los viajes del mes</div></div>
+      <div class="card elev-sm stat-cell ${balanceMes<0?'neg':''}"><div class="lbl">Balance de viajes</div>
+        <div class="val" style="color:${balanceMes<0?'var(--danger)':'var(--color-accent-300)'}">${balanceMes>=0?'+':'−'}${fmt.money(Math.abs(balanceMes))}</div>
+        <div class="ctx">${balanceMes>=0?'te sobra sobre el costo':'sale de tu bolsillo'}</div></div>
+    </div>`;
+
+  // Historial agrupado por mes
+  const porMes = {};
+  conCuentas.forEach(x=>{
+    const k = mesClave(x.v.fechaInicio) || 'sin-fecha';
+    (porMes[k] = porMes[k] || []).push(x);
+  });
+  const tablas = Object.entries(porMes).map(([k,lista])=>{
+    const tPago = sum(lista,x=>x.c.pagoEmpresa), tCosto = sum(lista,x=>(x.c.costoTotal||0));
+    const tBal = tPago - tCosto;
+    return `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
+      <div style="padding:0 22.4px 8.4px;display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
+        <h5 style="margin:0">${k==='sin-fecha'?'Sin fecha':mesNombre(k)}</h5>
+        <span style="font-size:11px;color:${tBal<0?'var(--danger)':'var(--color-text-dimmer)'};margin-left:auto">
+          ${fmt.money(tPago)} recibidos · ${fmt.money(tCosto)} de costo · ${tBal>=0?'+':'−'}${fmt.money(Math.abs(tBal))}</span>
+      </div>
+      <div class="tbl-wrap"><table class="table table-stack" style="min-width:680px">
+        <thead><tr><th>Ruta</th><th class="num">Distancia</th><th class="num">Combustible</th><th class="num">Peajes</th><th class="num">Empresa</th><th class="num">Balance</th><th class="acts"></th></tr></thead>
+        <tbody>${lista.map(({v,c})=>`<tr>
+          <td class="stack-title">${v.ruta}${v.idaYVuelta?' <span class="tag tag-neutral">ida y vuelta</span>':''}
+            <div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(v.fechaInicio)}${v.fechaFin?' – '+fmt.dateShort(v.fechaFin):''}${v.notas?' · '+v.notas:''}</div></td>
+          <td class="num" data-label="Distancia">${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}</td>
+          <td class="num" data-label="Combustible">${c.costoComb!=null?fmt.money(c.costoComb):'—'}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${c.litros!=null?fmtVolEst(c.litros)+' '+volUnitLabel():''}</div></td>
+          <td class="num" data-label="Peajes">${c.peajes?fmt.money(c.peajes):'—'}</td>
+          <td class="num" data-label="Empresa">${c.pagoEmpresa?fmt.money(c.pagoEmpresa):'—'}</td>
+          <td class="num" data-label="Balance" style="font-weight:600;color:${c.balance==null?'inherit':(c.balance<0?'var(--danger)':'var(--color-accent-300)')}">
+            ${c.balance==null?'—':(c.balance>=0?'+':'−')+fmt.money(Math.abs(c.balance))}</td>
+          <td class="acts"><span class="acts-wrap">
+            <button class="btn-icon" onclick="editViaje('${v.id}')" title="Editar" aria-label="Editar viaje">${ICONO_EDITAR}</button>
+            <button class="btn-icon" onclick="deleteViaje('${v.id}')" title="Eliminar" aria-label="Eliminar viaje">${ICONO_BORRAR}</button>
+          </span></td>
+        </tr>`).join('')}</tbody>
+      </table></div>
+    </div>`;
+  }).join('');
+
+  el.innerHTML = hdr + resumenCard + cifras + tablas +
+    `<div style="font-size:11px;color:var(--color-text-dim);text-wrap:pretty">El combustible de cada viaje se estima con tu consumo promedio (${statAvgKmL()?fmt.n(effToDisplay(statAvgKmL()))+' '+effUnitLabel():'sin datos aún'}) y el precio de tu último tanqueo${precioL?' ('+fmt.money(cfg.volUnit==='gal'?precioL*L_PER_GAL:precioL)+' por '+volUnitLabel()+')':''}. No es un gasto real registrado: es la estimación de lo que ese recorrido te consume.</div>`;
 }
 
 function renderPrecios(){
@@ -2612,15 +2746,89 @@ document.getElementById('add-form').addEventListener('submit', async e=>{
 /* ════════════════════════════════════════════════════════════════
    MODAL: Viaje
 ════════════════════════════════════════════════════════════════ */
-function openViajeModal(){
-  document.getElementById('v-dist-label').textContent='Distancia ('+distUnitLabel()+')';
-  document.getElementById('v-rend-label').textContent='Rendimiento ('+effUnitLabel()+', opcional)';
-  document.getElementById('viaje-form').reset();
-  document.getElementById('v-inicio').value = new Date().toISOString().slice(0,10);
+let editingViajeId = null;
+
+// Precio por litro de referencia: el del último tanqueo registrado (ya normalizado a $/L)
+function precioLitroReferencia(){
+  const ult = [...records].reverse().find(r=>precioPorLitro(r)!=null);
+  return ult ? precioPorLitro(ult) : null;
+}
+
+// Economía de un viaje: combustible estimado con el consumo promedio, más peajes,
+// contra lo que paga la empresa. Todo en unidades canónicas (km, L, $).
+function viajeCuentas(v){
+  const km = (v.distancia||0) * (v.idaYVuelta ? 2 : 1);
+  const kmL = v.rendimiento || statAvgKmL();
+  const precioL = precioLitroReferencia();
+  const litros = (kmL && kmL>0) ? km/kmL : null;
+  const costoComb = (litros!=null && precioL!=null) ? litros*precioL : null;
+  const peajes = v.peajes||0;
+  const pagoEmpresa = v.pagoEmpresa||0;
+  const costoTotal = (costoComb!=null) ? costoComb+peajes : null;
+  const balance = (costoTotal!=null) ? pagoEmpresa-costoTotal : null;
+  return {km, kmL, precioL, litros, costoComb, peajes, pagoEmpresa, costoTotal, balance};
+}
+
+function openViajeModal(v){
+  editingViajeId = v ? v.id : null;
+  const f = document.getElementById('viaje-form');
+  f.reset();
+  document.getElementById('viaje-modal-title').textContent = v ? 'Editar viaje' : 'Registrar un viaje';
+  document.getElementById('v-btn').textContent = v ? 'Guardar cambios' : 'Guardar viaje';
+  document.getElementById('v-dist-label').textContent = 'Distancia ('+distUnitLabel()+')';
+  document.getElementById('v-rend-label').textContent = 'Rendimiento ('+effUnitLabel()+', opcional)';
+  const prom = statAvgKmL();
+  document.getElementById('v-rend-hint').textContent = prom
+    ? `Si lo dejas vacío se usa tu promedio: ${fmt.n(effToDisplay(prom))} ${effUnitLabel()}.`
+    : 'Aún no hay promedio: registra al menos dos tanqueos o escribe el rendimiento.';
+
+  document.getElementById('v-ruta').value = v?.ruta || '';
+  document.getElementById('v-distancia').value = v?.distancia ? numToInput(distToDisplay(v.distancia),1) : '';
+  document.getElementById('v-inicio').value = v?.fechaInicio || new Date().toISOString().slice(0,10);
+  document.getElementById('v-fin').value = v?.fechaFin || '';
+  document.getElementById('v-ida-vuelta').checked = !!v?.idaYVuelta;
+  document.getElementById('v-peajes').value = v?.peajes ? miles(String(Math.round(v.peajes))) : '';
+  document.getElementById('v-pago').value = v?.pagoEmpresa ? miles(String(Math.round(v.pagoEmpresa))) : '';
+  document.getElementById('v-rendimiento').value = v?.rendimiento ? numToInput(effToDisplay(v.rendimiento),1) : '';
+  document.getElementById('v-notas').value = v?.notas || '';
+  updateViajePreview();
   openDialog('viaje-modal');
 }
-attachFormatter(document.getElementById('v-distancia'), milesDec);
-attachFormatter(document.getElementById('v-rendimiento'), milesDec);
+function editViaje(id){
+  const v = viajes.find(x=>x.id===id);
+  if(v) openViajeModal(v);
+}
+
+function updateViajePreview(){
+  const box = document.getElementById('v-preview-body');
+  const distDisp = num(document.getElementById('v-distancia').value);
+  if(!distDisp){ box.textContent = 'Escribe la distancia para estimar el combustible.'; return; }
+  const c = viajeCuentas({
+    distancia: distFromDisplay(distDisp),
+    idaYVuelta: document.getElementById('v-ida-vuelta').checked,
+    peajes: num(document.getElementById('v-peajes').value),
+    pagoEmpresa: num(document.getElementById('v-pago').value),
+    rendimiento: effFromDisplay(num(document.getElementById('v-rendimiento').value)) || null,
+  });
+  if(c.litros==null){ box.textContent = 'Falta el rendimiento: registra dos tanqueos o escríbelo en "Más opciones".'; return; }
+  if(c.precioL==null){ box.textContent = `Recorrerás ${fmt.int(distToDisplay(c.km))} ${distUnitLabel()} y gastarás ${fmtVolEst(c.litros)} ${volUnitLabel()}. Registra un tanqueo con precio para estimar el costo.`; return; }
+  let html = `Recorres <b>${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}</b> y gastas <b>${fmtVolEst(c.litros)} ${volUnitLabel()}</b> ≈ <b>${fmt.money(c.costoComb)}</b>`;
+  html += c.peajes>0 ? `. Con peajes de ${fmt.money(c.peajes)} el viaje cuesta <b>${fmt.money(c.costoTotal)}</b>.` : `.`;
+  if(c.pagoEmpresa>0){
+    html += c.balance>=0
+      ? ` La empresa paga ${fmt.money(c.pagoEmpresa)}: te quedan <span class="hl">${fmt.money(c.balance)} a favor</span>.`
+      : ` La empresa paga ${fmt.money(c.pagoEmpresa)}: pones <span class="hl">${fmt.money(Math.abs(c.balance))} de tu bolsillo</span>.`;
+  }
+  box.innerHTML = html;
+}
+['v-distancia','v-peajes','v-pago','v-rendimiento'].forEach(id=>{
+  attachFormatter(document.getElementById(id), id==='v-peajes'||id==='v-pago' ? miles : milesDec, updateViajePreview);
+});
+document.getElementById('v-ida-vuelta').addEventListener('change', updateViajePreview);
+document.getElementById('viaje-modal').addEventListener('click', e=>{
+  if(e.target.id==='viaje-modal'){ editingViajeId=null; closeDialog('viaje-modal'); }
+});
+
 document.getElementById('viaje-form').addEventListener('submit', async e=>{
   e.preventDefault();
   const ruta=document.getElementById('v-ruta').value.trim();
@@ -2629,12 +2837,23 @@ document.getElementById('viaje-form').addEventListener('submit', async e=>{
   const inicio=document.getElementById('v-inicio').value;
   const fin=document.getElementById('v-fin').value||null;
   if(!ruta||!distDisp||!inicio){ toast('Completa ruta, distancia y fecha','err'); return; }
+  const data = {
+    ruta,
+    distancia: distFromDisplay(distDisp),
+    idaYVuelta: document.getElementById('v-ida-vuelta').checked,
+    peajes: num(document.getElementById('v-peajes').value)||0,
+    pagoEmpresa: num(document.getElementById('v-pago').value)||0,
+    notas: document.getElementById('v-notas').value.trim(),
+    fechaInicio: inicio, fechaFin: fin,
+    rendimiento: rendDisp ? effFromDisplay(rendDisp) : null,
+  };
   try{
-    await viajesRef().add({
-      ruta, distancia:distFromDisplay(distDisp), fechaInicio:inicio, fechaFin:fin,
-      rendimiento: rendDisp ? (cfg.distUnit==='mi'?rendDisp*KM_PER_MI:rendDisp)/(cfg.volUnit==='gal'?1/L_PER_GAL:1) : null,
-    });
-    closeDialog('viaje-modal'); toast('Viaje registrado');
+    if(editingViajeId) await viajesRef().doc(editingViajeId).update(data);
+    else await viajesRef().add(data);
+    const editando = !!editingViajeId;
+    editingViajeId = null;
+    closeDialog('viaje-modal');
+    toast(editando ? 'Viaje actualizado' : 'Viaje registrado');
   }catch{ toast('Error al guardar','err'); }
 });
 async function deleteViaje(id){
