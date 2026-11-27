@@ -2922,7 +2922,24 @@ function toast(msg,type){
 window.addEventListener('online',()=>setSyncStatus('ok','Reconectado'));
 window.addEventListener('offline',()=>setSyncStatus('offline','Sin conexión — se guardará al reconectar'));
 
-if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+// El service worker se actualiza solo: cuando un worker nuevo toma el control, la página
+// se recarga una vez para estrenar la versión. Antes había que borrar los datos del sitio
+// a mano en cada despliegue para ver los cambios.
+if('serviceWorker' in navigator){
+  const habiaControlador = !!navigator.serviceWorker.controller;
+  let recargando = false;
+  navigator.serviceWorker.addEventListener('controllerchange', ()=>{
+    // En la primera instalación no hay versión anterior que estrenar: no se recarga
+    if(!habiaControlador || recargando) return;
+    recargando = true;
+    location.reload();
+  });
+  navigator.serviceWorker.register('/sw.js').then(reg=>{
+    reg.update().catch(()=>{});
+    // Al volver a la app (típico en la PWA) se comprueba si hay versión nueva
+    document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) reg.update().catch(()=>{}); });
+  }).catch(()=>{});
+}
 
 let _pwaPrompt=null;
 window.addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); _pwaPrompt=e; if(activeView==='ajustes') updatePwaInstallUI(); });
