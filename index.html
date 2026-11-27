@@ -299,7 +299,13 @@ nav.gl-nav{display:flex;gap:2.8px;flex-wrap:wrap}
 @media(max-width:760px){
   nav.gl-nav{display:none}
   .brand-sep{max-width:110px}
-  header.topheader{padding:10px 14px}
+  /* Ojo: hay que repetir env(safe-area-inset-*) aquí. Al sobrescribir el padding sin ellos,
+     en la PWA de iOS (status bar translúcida + viewport-fit=cover) el header se metía bajo
+     la Dynamic Island y el sistema se quedaba con los toques: el botón se veía pero no
+     respondía. */
+  header.topheader{
+    padding:calc(10px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right)) 10px calc(14px + env(safe-area-inset-left));
+  }
 }
 
 /* Bottom nav (móvil) */
@@ -531,7 +537,7 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 
 @media(max-width:480px){
   .hero-big{font-size:46px}
-  main.main{padding:14px 14px 90px}
+  main.main{padding:14px calc(14px + env(safe-area-inset-right)) 90px calc(14px + env(safe-area-inset-left))}
 }
 </style>
 </head>
