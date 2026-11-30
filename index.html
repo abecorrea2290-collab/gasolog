@@ -531,6 +531,18 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 .preview-box .kick{font-size:10px;color:var(--color-accent);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:4px}
 .preview-box .body{font-size:14px;color:var(--color-text)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+/* Viajes favoritos */
+.fav-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8.4px}
+.fav-item{display:flex;align-items:stretch;gap:2px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--color-divider);min-width:0}
+.fav-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;
+  padding:8.4px 11.2px;min-height:52px;background:transparent;border:none;border-radius:8px;cursor:pointer;color:var(--color-text);text-align:left;font:inherit}
+.fav-main:hover{background:color-mix(in srgb,var(--color-accent) 8%,transparent)}
+.fav-main:active{transform:scale(.98)}
+.fav-ruta{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* El detalle se ajusta en vez de recortarse: el costo estimado va al final y es lo más útil */
+.fav-meta{font-size:11px;color:var(--color-text-dimmer);max-width:100%;line-height:1.4}
+.fav-star{font-size:17px;line-height:1}
+.fav-star.on{color:var(--warning)}
 
 /* Charts SVG genéricos */
 .svgchart{width:100%;height:auto;display:block;overflow:visible}
@@ -756,6 +768,8 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
     <h3 class="dialog-title" id="viaje-modal-title">Registrar un viaje</h3>
     <div class="dialog-sub">El combustible se estima con tu consumo promedio.</div>
     <form id="viaje-form" style="display:flex;flex-direction:column;gap:11.2px">
+      <div class="field" id="v-favs-field" style="display:none"><label>Tus favoritos</label>
+        <div class="chip-row" id="v-favs" style="margin-top:0"></div></div>
       <div class="field"><label>Ruta</label><input class="input" type="text" id="v-ruta" required maxlength="60" placeholder="Bogotá → Girardot"/></div>
       <div class="grid-2">
         <div class="field"><label id="v-dist-label">Distancia</label><input class="input" type="text" inputmode="decimal" id="v-distancia" required/></div>
@@ -763,8 +777,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
       </div>
       <label class="check-row"><input type="checkbox" id="v-ida-vuelta"/>
         <span>Ida y vuelta (se cuenta el doble de distancia)</span></label>
+      <label class="check-row" id="v-dup-peajes-row" style="display:none;padding-left:26px"><input type="checkbox" id="v-dup-peajes"/>
+        <span>Duplicar peajes (pagas los mismos al volver)</span></label>
       <div class="grid-2">
-        <div class="field"><label>Peajes</label><input class="input" type="text" inputmode="numeric" id="v-peajes" placeholder="0"/></div>
+        <div class="field"><label id="v-peajes-label">Peajes</label><input class="input" type="text" inputmode="numeric" id="v-peajes" placeholder="0"/></div>
         <div class="field"><label>Pago de la empresa</label><input class="input" type="text" inputmode="numeric" id="v-pago" placeholder="0"/></div>
       </div>
       <div class="preview-box" id="v-preview">
@@ -782,6 +798,8 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
           <div class="field"><label>Notas</label><input class="input" type="text" id="v-notas" maxlength="100" placeholder="Opcional"/></div>
         </div>
       </details>
+      <label class="check-row"><input type="checkbox" id="v-guardar-fav"/>
+        <span id="v-guardar-fav-txt">★ Guardar esta ruta en favoritos</span></label>
       <div class="dialog-actions">
         <button type="submit" class="btn btn-primary" id="v-btn">Guardar viaje</button>
         <button type="button" class="btn btn-secondary" onclick="closeDialog('viaje-modal')">Cancelar</button>
@@ -843,6 +861,7 @@ const DEFAULT_CFG = {
   avisoMantDias:30,
   lastPrices:{},
   tools:{},                 // legado (migrado automáticamente a `mantenimiento`)
+  viajesFavoritos:[],       // plantillas de rutas frecuentes para registrar viajes en un toque
 };
 let cfg = { ...DEFAULT_CFG };
 
@@ -2074,8 +2093,28 @@ function renderViajes(){
   const hdr = `<div class="view-hdr"><h4>Viajes</h4>
       <button class="btn btn-primary" onclick="openViajeModal()">Registrar viaje</button>
     </div>`;
+
+  // Favoritos: un toque abre el registro ya lleno con esa ruta
+  const favs = favoritos();
+  const favCard = favs.length ? `
+    <div class="card elev-sm" style="padding:16.8px 22.4px;gap:11.2px">
+      <div style="display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
+        <h5 style="margin:0">★ Viajes favoritos</h5>
+        <span style="font-size:11px;color:var(--color-text-dimmer)">Toca uno para registrarlo con la fecha de hoy</span>
+      </div>
+      <div class="fav-list">${favs.map(f=>{
+        const c = viajeCuentas(f);
+        return `<div class="fav-item">
+          <button type="button" class="fav-main" onclick="abrirViajeDesdeFavorito('${f.id}')">
+            <span class="fav-ruta">${escHtml(f.ruta)}</span>
+            <span class="fav-meta">${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}${f.idaYVuelta?' · ida y vuelta':''}${c.peajes?' · peajes '+fmt.money(c.peajes):''}${c.costoTotal!=null?' · ≈ '+fmt.money(c.costoTotal):''}</span>
+          </button>
+          <button class="btn-icon" onclick="quitarFavorito('${f.id}')" title="Quitar de favoritos" aria-label="Quitar ${escHtml(f.ruta)} de favoritos">${ICONO_BORRAR}</button>
+        </div>`;}).join('')}</div>
+    </div>` : '';
+
   if(!viajes.length){
-    el.innerHTML = hdr + emptyState('Aún no registras viajes. Anota la ruta y la distancia: el combustible se estima solo con tu consumo promedio, y puedes sumarle peajes y lo que te paga la empresa.');
+    el.innerHTML = hdr + favCard + emptyState('Aún no registras viajes. Anota la ruta y la distancia: el combustible se estima solo con tu consumo promedio, y puedes sumarle peajes y lo que te paga la empresa.');
     return;
   }
 
@@ -2144,11 +2183,13 @@ function renderViajes(){
             <div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(v.fechaInicio)}${v.fechaFin?' – '+fmt.dateShort(v.fechaFin):''}${v.notas?' · '+v.notas:''}</div></td>
           <td class="num" data-label="Distancia">${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}</td>
           <td class="num" data-label="Combustible">${c.costoComb!=null?fmt.money(c.costoComb):'—'}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${c.litros!=null?fmtVolEst(c.litros)+' '+volUnitLabel():''}</div></td>
-          <td class="num" data-label="Peajes">${c.peajes?fmt.money(c.peajes):'—'}</td>
+          <td class="num" data-label="Peajes">${c.peajes?fmt.money(c.peajes):'—'}${c.peajesDobles?`<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.money(c.peajesBase)} × 2</div>`:''}</td>
           <td class="num" data-label="Empresa">${c.pagoEmpresa?fmt.money(c.pagoEmpresa):'—'}</td>
           <td class="num" data-label="Balance" style="font-weight:600;color:${c.balance==null?'inherit':(c.balance<0?'var(--danger)':'var(--color-accent-300)')}">
             ${c.balance==null?'—':(c.balance>=0?'+':'−')+fmt.money(Math.abs(c.balance))}</td>
           <td class="acts"><span class="acts-wrap">
+            <button class="btn-icon fav-star ${esFavorito(v.ruta)?'on':''}" onclick="guardarViajeComoFavorito('${v.id}')"
+              title="${esFavorito(v.ruta)?'Actualizar favorito':'Guardar en favoritos'}" aria-label="Guardar ${escHtml(v.ruta)} en favoritos">${esFavorito(v.ruta)?'★':'☆'}</button>
             <button class="btn-icon" onclick="editViaje('${v.id}')" title="Editar" aria-label="Editar viaje">${ICONO_EDITAR}</button>
             <button class="btn-icon" onclick="deleteViaje('${v.id}')" title="Eliminar" aria-label="Eliminar viaje">${ICONO_BORRAR}</button>
           </span></td>
@@ -2157,7 +2198,7 @@ function renderViajes(){
     </div>`;
   }).join('');
 
-  el.innerHTML = hdr + resumenCard + cifras + tablas +
+  el.innerHTML = hdr + favCard + resumenCard + cifras + tablas +
     `<div style="font-size:11px;color:var(--color-text-dim);text-wrap:pretty">El combustible de cada viaje se estima con tu consumo promedio (${statAvgKmL()?fmt.n(effToDisplay(statAvgKmL()))+' '+effUnitLabel():'sin datos aún'}) y el precio de tu último tanqueo${precioL?' ('+fmt.money(cfg.volUnit==='gal'?precioL*L_PER_GAL:precioL)+' por '+volUnitLabel()+')':''}. No es un gasto real registrado: es la estimación de lo que ese recorrido te consume.</div>`;
 }
 
@@ -2768,11 +2809,89 @@ function viajeCuentas(v){
   const precioL = precioLitroReferencia();
   const litros = (kmL && kmL>0) ? km/kmL : null;
   const costoComb = (litros!=null && precioL!=null) ? litros*precioL : null;
-  const peajes = v.peajes||0;
+  // Con "duplicar peajes" el valor guardado es el de UN trayecto y se cobra de ida y de vuelta.
+  // Los viajes viejos no traen la marca: se toman tal cual, para no alterar sus cuentas.
+  const peajesDobles = !!(v.idaYVuelta && v.duplicarPeajes);
+  const peajesBase = v.peajes||0;
+  const peajes = peajesBase * (peajesDobles ? 2 : 1);
   const pagoEmpresa = v.pagoEmpresa||0;
   const costoTotal = (costoComb!=null) ? costoComb+peajes : null;
   const balance = (costoTotal!=null) ? pagoEmpresa-costoTotal : null;
-  return {km, kmL, precioL, litros, costoComb, peajes, pagoEmpresa, costoTotal, balance};
+  return {km, kmL, precioL, litros, costoComb, peajes, peajesBase, peajesDobles, pagoEmpresa, costoTotal, balance};
+}
+
+/* ── Viajes favoritos ─────────────────────────────────────────────
+   Se guardan en la configuración del usuario (cfg.viajesFavoritos): son pocos y pequeños,
+   así que no necesitan colección propia. Una ruta = un favorito (sin distinguir mayúsculas). */
+function escHtml(s){ return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function favoritos(){ return Array.isArray(cfg.viajesFavoritos) ? cfg.viajesFavoritos : []; }
+function claveRuta(r){ return String(r||'').trim().toLowerCase(); }
+function esFavorito(ruta){ return favoritos().some(f=>claveRuta(f.ruta)===claveRuta(ruta)); }
+
+async function guardarFavorito(v, silencioso=false){
+  const fav = {
+    ruta: v.ruta.trim(), distancia: v.distancia||0,
+    idaYVuelta: !!v.idaYVuelta, duplicarPeajes: !!(v.idaYVuelta && v.duplicarPeajes),
+    peajes: v.peajes||0, pagoEmpresa: v.pagoEmpresa||0, rendimiento: v.rendimiento||null,
+  };
+  const lista = [...favoritos()];
+  const i = lista.findIndex(f=>claveRuta(f.ruta)===claveRuta(fav.ruta));
+  if(i>=0) lista[i] = {...lista[i], ...fav};                 // misma ruta: se actualiza
+  else lista.push({id:'f'+Date.now().toString(36), ...fav});
+  cfg.viajesFavoritos = lista;
+  await persistCfg();
+  if(!silencioso) toast(i>=0 ? 'Favorito actualizado' : '★ Guardado en favoritos');
+  if(activeView==='viajes') renderViajes();
+}
+async function guardarViajeComoFavorito(id){
+  const v = viajes.find(x=>x.id===id);
+  if(v) await guardarFavorito(v);
+}
+async function quitarFavorito(id){
+  const f = favoritos().find(x=>x.id===id);
+  if(!f || !confirm(`¿Quitar "${f.ruta}" de favoritos?`)) return;
+  cfg.viajesFavoritos = favoritos().filter(x=>x.id!==id);
+  await persistCfg();
+  toast('Favorito quitado');
+  if(activeView==='viajes') renderViajes();
+  pintarFavoritosModal();
+}
+// Rellena el formulario con un favorito; la fecha se queda en hoy porque es un viaje nuevo
+function aplicarFavorito(id){
+  const f = favoritos().find(x=>x.id===id);
+  if(!f) return;
+  document.getElementById('v-ruta').value = f.ruta;
+  document.getElementById('v-distancia').value = f.distancia ? numToInput(distToDisplay(f.distancia),1) : '';
+  document.getElementById('v-ida-vuelta').checked = !!f.idaYVuelta;
+  document.getElementById('v-dup-peajes').checked = !!f.duplicarPeajes;
+  document.getElementById('v-peajes').value = f.peajes ? miles(String(Math.round(f.peajes))) : '';
+  document.getElementById('v-pago').value = f.pagoEmpresa ? miles(String(Math.round(f.pagoEmpresa))) : '';
+  document.getElementById('v-rendimiento').value = f.rendimiento ? numToInput(effToDisplay(f.rendimiento),1) : '';
+  document.querySelectorAll('#v-favs [data-fav]').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.fav===id)));
+  syncPeajesUI();
+  updateViajePreview();
+}
+function pintarFavoritosModal(){
+  const field = document.getElementById('v-favs-field');
+  const lista = favoritos();
+  // Solo al registrar uno nuevo: al editar no se debe pisar el viaje con un favorito por accidente
+  if(editingViajeId || !lista.length){ field.style.display='none'; return; }
+  field.style.display='';
+  document.getElementById('v-favs').innerHTML = lista.map(f=>
+    `<button type="button" class="gl-chip" data-fav="${f.id}" aria-pressed="false" onclick="aplicarFavorito('${f.id}')">★ ${escHtml(f.ruta)}</button>`).join('');
+}
+function abrirViajeDesdeFavorito(id){
+  openViajeModal();
+  aplicarFavorito(id);
+}
+
+// La casilla de duplicar peajes solo tiene sentido en ida y vuelta, y cambia qué significa
+// el número escrito en "Peajes": pasa a ser el valor de un solo trayecto.
+function syncPeajesUI(){
+  const ida = document.getElementById('v-ida-vuelta').checked;
+  const dup = document.getElementById('v-dup-peajes');
+  document.getElementById('v-dup-peajes-row').style.display = ida ? '' : 'none';
+  document.getElementById('v-peajes-label').textContent = (ida && dup.checked) ? 'Peajes (por trayecto)' : 'Peajes';
 }
 
 function openViajeModal(v){
@@ -2793,10 +2912,18 @@ function openViajeModal(v){
   document.getElementById('v-inicio').value = v?.fechaInicio || new Date().toISOString().slice(0,10);
   document.getElementById('v-fin').value = v?.fechaFin || '';
   document.getElementById('v-ida-vuelta').checked = !!v?.idaYVuelta;
+  document.getElementById('v-dup-peajes').checked = !!v?.duplicarPeajes;
   document.getElementById('v-peajes').value = v?.peajes ? miles(String(Math.round(v.peajes))) : '';
   document.getElementById('v-pago').value = v?.pagoEmpresa ? miles(String(Math.round(v.pagoEmpresa))) : '';
   document.getElementById('v-rendimiento').value = v?.rendimiento ? numToInput(effToDisplay(v.rendimiento),1) : '';
   document.getElementById('v-notas').value = v?.notas || '';
+  // Si la ruta ya es favorita la casilla actualiza ese favorito en vez de crear otro
+  const yaFav = v && esFavorito(v.ruta);
+  document.getElementById('v-guardar-fav').checked = false;
+  document.getElementById('v-guardar-fav-txt').textContent = yaFav
+    ? '★ Actualizar el favorito con estos datos' : '★ Guardar esta ruta en favoritos';
+  pintarFavoritosModal();
+  syncPeajesUI();
   updateViajePreview();
   openDialog('viaje-modal');
 }
@@ -2812,6 +2939,7 @@ function updateViajePreview(){
   const c = viajeCuentas({
     distancia: distFromDisplay(distDisp),
     idaYVuelta: document.getElementById('v-ida-vuelta').checked,
+    duplicarPeajes: document.getElementById('v-dup-peajes').checked,
     peajes: num(document.getElementById('v-peajes').value),
     pagoEmpresa: num(document.getElementById('v-pago').value),
     rendimiento: effFromDisplay(num(document.getElementById('v-rendimiento').value)) || null,
@@ -2819,7 +2947,9 @@ function updateViajePreview(){
   if(c.litros==null){ box.textContent = 'Falta el rendimiento: registra dos tanqueos o escríbelo en "Más opciones".'; return; }
   if(c.precioL==null){ box.textContent = `Recorrerás ${fmt.int(distToDisplay(c.km))} ${distUnitLabel()} y gastarás ${fmtVolEst(c.litros)} ${volUnitLabel()}. Registra un tanqueo con precio para estimar el costo.`; return; }
   let html = `Recorres <b>${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}</b> y gastas <b>${fmtVolEst(c.litros)} ${volUnitLabel()}</b> ≈ <b>${fmt.money(c.costoComb)}</b>`;
-  html += c.peajes>0 ? `. Con peajes de ${fmt.money(c.peajes)} el viaje cuesta <b>${fmt.money(c.costoTotal)}</b>.` : `.`;
+  html += c.peajes>0
+    ? `. Con peajes de ${fmt.money(c.peajes)}${c.peajesDobles?` (${fmt.money(c.peajesBase)} × 2 trayectos)`:''} el viaje cuesta <b>${fmt.money(c.costoTotal)}</b>.`
+    : `.`;
   if(c.pagoEmpresa>0){
     html += c.balance>=0
       ? ` La empresa paga ${fmt.money(c.pagoEmpresa)}: te quedan <span class="hl">${fmt.money(c.balance)} a favor</span>.`
@@ -2830,7 +2960,12 @@ function updateViajePreview(){
 ['v-distancia','v-peajes','v-pago','v-rendimiento'].forEach(id=>{
   attachFormatter(document.getElementById(id), id==='v-peajes'||id==='v-pago' ? miles : milesDec, updateViajePreview);
 });
-document.getElementById('v-ida-vuelta').addEventListener('change', updateViajePreview);
+document.getElementById('v-ida-vuelta').addEventListener('change', e=>{
+  // Al activar ida y vuelta lo normal es pagar los peajes en ambos sentidos: se propone marcado
+  if(e.target.checked) document.getElementById('v-dup-peajes').checked = true;
+  syncPeajesUI(); updateViajePreview();
+});
+document.getElementById('v-dup-peajes').addEventListener('change', ()=>{ syncPeajesUI(); updateViajePreview(); });
 document.getElementById('viaje-modal').addEventListener('click', e=>{
   if(e.target.id==='viaje-modal'){ editingViajeId=null; closeDialog('viaje-modal'); }
 });
@@ -2843,23 +2978,27 @@ document.getElementById('viaje-form').addEventListener('submit', async e=>{
   const inicio=document.getElementById('v-inicio').value;
   const fin=document.getElementById('v-fin').value||null;
   if(!ruta||!distDisp||!inicio){ toast('Completa ruta, distancia y fecha','err'); return; }
+  const idaYVuelta = document.getElementById('v-ida-vuelta').checked;
   const data = {
     ruta,
     distancia: distFromDisplay(distDisp),
-    idaYVuelta: document.getElementById('v-ida-vuelta').checked,
+    idaYVuelta,
+    duplicarPeajes: idaYVuelta && document.getElementById('v-dup-peajes').checked,
     peajes: num(document.getElementById('v-peajes').value)||0,
     pagoEmpresa: num(document.getElementById('v-pago').value)||0,
     notas: document.getElementById('v-notas').value.trim(),
     fechaInicio: inicio, fechaFin: fin,
     rendimiento: rendDisp ? effFromDisplay(rendDisp) : null,
   };
+  const quiereFav = document.getElementById('v-guardar-fav').checked;
   try{
     if(editingViajeId) await viajesRef().doc(editingViajeId).update(data);
     else await viajesRef().add(data);
     const editando = !!editingViajeId;
     editingViajeId = null;
+    if(quiereFav) await guardarFavorito(data, true);
     closeDialog('viaje-modal');
-    toast(editando ? 'Viaje actualizado' : 'Viaje registrado');
+    toast((editando ? 'Viaje actualizado' : 'Viaje registrado') + (quiereFav ? ' · ★ en favoritos' : ''));
   }catch{ toast('Error al guardar','err'); }
 });
 async function deleteViaje(id){
