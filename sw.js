@@ -10,7 +10,7 @@
 //     sin conexión. Un despliegue nuevo se ve en la siguiente carga, sin borrar nada.
 //   · El resto de archivos propios usan "servir de caché y revalidar en segundo plano":
 //     cargan instantáneo y quedan actualizados para la próxima vez.
-const CACHE = 'gasolog-v32';
+const CACHE = 'gasolog-v33';
 const ASSETS = ['/', '/index.html', '/manifest.json', '/firebase-config.js',
                 '/gasolog-icon.png', '/gasolog-icon-192.png', '/gasolog-icon-512.png'];
 

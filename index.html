@@ -12,12 +12,18 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GasoLog">
 <meta name="format-detection" content="telephone=no">
+<!-- Respeta el tamaño de texto del sistema (Dynamic Type / tamaño de fuente de Android).
+     Funciona porque las fuentes están en rem y nunca se fija el font-size de :root. -->
+<meta name="text-scale" content="scale">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="gasolog-icon.png" type="image/png">
 <link rel="apple-touch-icon" href="gasolog-icon-192.png">
 <title>GasoLog</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 /* ══════════════════════════════════════════════════════════════════
    NOCTURNE — TOKENS
@@ -49,20 +55,33 @@
   --warning:#fbbf24; --warning-light:rgba(251,191,36,.14);
   --info:#60a5fa; --info-light:rgba(96,165,250,.14);
 
-  --font-heading:'Inter',-apple-system,sans-serif;
-  --font-body:'Inter',-apple-system,sans-serif;
+  /* En iPhone, iPad y Mac se usa San Francisco (la fuente del sistema, como pide la HIG de Apple);
+     en el resto, Inter. */
+  --font-heading:-apple-system,BlinkMacSystemFont,'Inter',system-ui,'Segoe UI',Roboto,sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,'Inter',system-ui,'Segoe UI',Roboto,sans-serif;
+
+  /* Curvas de movimiento. --ease-spring es un muelle (amortiguación 0.78, respuesta 0.42 s)
+     muestreado con linear(): arranca rápido y se asienta con un rebote del 2 %, como iOS. */
+  --ease-spring:linear(0,0.038,0.131,0.25,0.378,0.503,0.616,0.715,0.797,0.862,0.913,0.952,0.979,0.998,1.009,1.016,1.019,1.02,1.019,1.017,1.014,1.012,1.009,1.007,1.005,1.004,1.002,1.002,1.001,1,1);
+  --dur-spring:.6s;
+  --ease-out:cubic-bezier(.22,.61,.36,1);
+  --ease-in:cubic-bezier(.4,0,1,1);
+  /* Material translúcido de las barras (equivalente al "regular material" de iOS) */
+  --material-bar:color-mix(in srgb,var(--color-bg) 78%, transparent);
 
   --radius:8px; --radius-lg:14px; --radius-sm:6px;
   --shadow-sm:0 1px 3px rgba(0,0,0,.35);
   --shadow-md:0 8px 28px rgba(0,0,0,.45);
   --shadow-lg:0 20px 60px rgba(0,0,0,.6);
+  color-scheme:dark; /* controles nativos (fecha, scroll, casillas) en oscuro */
 }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(72px + env(safe-area-inset-top))}
+@media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
 body{
   font-family:var(--font-body);background:var(--color-bg);color:var(--color-text);
   min-height:100vh;min-height:100dvh; /* dvh evita el salto por la barra de Safari en iOS */
-  font-size:14px;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  font-size:0.875rem;overflow-x:hidden;-webkit-font-smoothing:antialiased;
   overscroll-behavior-y:none;      /* corta el rebote elástico que descubre el fondo */
   -webkit-overflow-scrolling:touch;
 }
@@ -86,12 +105,12 @@ img.lighten{mix-blend-mode:lighten}
 .elev-sm{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-sm)}
 .elev-md{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-md)}
 .elev-lg{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-lg)}
-.card-kicker{font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)}
-.card-title{font-size:16px;font-weight:500}
-.card-meta{font-size:11px;color:var(--color-text-dimmer)}
+.card-kicker{font-size:0.6875rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)}
+.card-title{font-size:1rem;font-weight:500}
+.card-meta{font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 .btn{
-  appearance:none;border:none;border-radius:8px;padding:9px 16px;font:inherit;font-size:13px;font-weight:600;
+  appearance:none;border:none;border-radius:8px;padding:9px 16px;font:inherit;font-size:0.8125rem;font-weight:600;
   cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
   min-height:38px;white-space:nowrap;transition:background .15s,color .15s,opacity .15s;
 }
@@ -100,6 +119,10 @@ img.lighten{mix-blend-mode:lighten}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn-primary{background:transparent;color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
 .btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--color-accent) 14%, transparent)}
+/* Acción principal "prominente" (HIG): relleno con el acento y texto oscuro (contraste > 4.5:1).
+   Se usa en la acción que confirma un diálogo y en el botón de registrar de la cabecera. */
+.dialog-actions .btn-primary,.header-action .btn-primary{background:var(--color-accent);color:var(--color-bg);box-shadow:none}
+.dialog-actions .btn-primary:hover:not(:disabled),.header-action .btn-primary:hover:not(:disabled){background:var(--color-accent-300)}
 .btn-secondary{background:transparent;color:var(--color-text);box-shadow:inset 0 0 0 1px var(--color-divider)}
 .btn-secondary:hover:not(:disabled){background:color-mix(in srgb,var(--color-text) 6%, transparent);box-shadow:inset 0 0 0 1px var(--color-divider-strong)}
 .btn-ghost{background:transparent;color:var(--color-text-dim);box-shadow:none;padding:8px 10px}
@@ -111,7 +134,7 @@ img.lighten{mix-blend-mode:lighten}
 .btn-icon:hover{color:var(--color-text);background:color-mix(in srgb,var(--color-text) 6%, transparent)}
 .btn svg{flex-shrink:0}
 
-.tag{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:999px;font-size:10.5px;font-weight:700;white-space:nowrap;letter-spacing:.02em}
+.tag{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:999px;font-size:0.6875rem;font-weight:700;white-space:nowrap;letter-spacing:.02em}
 .tag-accent{background:color-mix(in srgb,var(--color-accent) 18%, transparent);color:var(--color-accent-300)}
 .tag-neutral{background:var(--color-neutral-800);color:var(--color-text-dim)}
 .tag-outline{background:transparent;box-shadow:inset 0 0 0 1px var(--color-divider);color:var(--color-text-dim)}
@@ -119,24 +142,25 @@ img.lighten{mix-blend-mode:lighten}
 .tag-warning{background:var(--warning-light);color:var(--warning)}
 
 .field{display:flex;flex-direction:column;gap:4px}
-.field label{font-size:10.5px;color:var(--color-text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.field label{font-size:0.6875rem;color:var(--color-text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
 .input,select.input,textarea.input{
   background:var(--color-bg-2);border:1px solid var(--color-divider);border-radius:8px;padding:9px 11px;
   color:var(--color-text);font-family:inherit;font-weight:inherit;min-height:44px;width:100%;outline:none;
   transition:border-color .15s,background .15s;-webkit-appearance:none;appearance:none;
-  /* 16px es el mínimo que evita que iOS Safari haga zoom al enfocar el campo */
-  font-size:16px;
+  /* 16px es el mínimo que evita que iOS Safari haga zoom al enfocar el campo; con el
+     texto del sistema más grande, crece con él */
+  font-size:max(16px,1rem);
 }
 /* Los date/datetime nativos de iOS no se centran solos dentro del alto mínimo */
 .input[type=date],.input[type=datetime-local]{display:block;line-height:1.2}
 .input:focus{border-color:var(--color-accent);background:var(--color-surface-2)}
 .input::placeholder{color:var(--color-text-dimmer)}
-.field-hint{font-size:10.5px;color:var(--color-text-dimmer)}
+.field-hint{font-size:0.6875rem;color:var(--color-text-dimmer)}
 .field-hint.err{color:var(--danger)}
 .field-hint.warn{color:var(--warning)}
 
 .seg{display:flex;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--color-divider);background:var(--color-bg-2)}
-.seg-opt{flex:1;padding:9px 8px;text-align:center;font-size:12.5px;font-weight:600;cursor:pointer;background:transparent;color:var(--color-text-dim);border:none;font:inherit;min-height:44px;transition:background .15s,color .15s}
+.seg-opt{flex:1;padding:9px 8px;text-align:center;font-size:0.7813rem;font-weight:600;cursor:pointer;background:transparent;color:var(--color-text-dim);border:none;font:inherit;min-height:44px;transition:background .15s,color .15s}
 .seg-opt:hover{color:var(--color-text)}
 .seg-opt[aria-pressed="true"]{background:color-mix(in srgb,var(--color-accent) 16%, transparent);color:var(--color-accent-300)}
 
@@ -144,8 +168,8 @@ img.lighten{mix-blend-mode:lighten}
 
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .table{width:100%;border-collapse:collapse}
-.table th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-dimmer);font-weight:700;padding:8px 12px;border-bottom:1px solid var(--color-divider);white-space:nowrap}
-.table td{padding:10px 12px;border-bottom:1px solid var(--color-divider);font-size:12.5px;vertical-align:middle}
+.table th{text-align:left;font-size:0.6875rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-dimmer);font-weight:700;padding:8px 12px;border-bottom:1px solid var(--color-divider);white-space:nowrap}
+.table td{padding:10px 12px;border-bottom:1px solid var(--color-divider);font-size:0.7813rem;vertical-align:middle}
 .table tr:last-child td{border-bottom:none}
 .table tr:hover td{background:color-mix(in srgb,var(--color-text) 3%, transparent)}
 .table td.num,.table th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -171,12 +195,12 @@ img.lighten{mix-blend-mode:lighten}
   }
   .table-stack tbody td::before{
     content:attr(data-label);flex:none;text-align:left;
-    font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;
+    font-size:0.6875rem;text-transform:uppercase;letter-spacing:.05em;
     color:var(--color-text-dimmer);font-weight:700;
   }
   /* La primera celda hace de título de la tarjeta */
   .table-stack tbody td.stack-title{
-    display:block;text-align:left;font-size:14px;font-weight:600;padding-bottom:5.6px!important;
+    display:block;text-align:left;font-size:0.875rem;font-weight:600;padding-bottom:5.6px!important;
   }
   .table-stack tbody td.stack-title::before{content:none}
   .table-stack tbody td.acts{display:flex;width:auto;justify-content:flex-end;padding-top:8.4px!important}
@@ -184,28 +208,130 @@ img.lighten{mix-blend-mode:lighten}
   .table-stack tbody td:empty{display:none}
 }
 
-.dialog-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;z-index:999;
-  padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(16px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
-.dialog-backdrop.open{display:flex}
-.dialog{background:var(--color-surface);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);padding:22.4px;width:min(480px,100%);max-height:92dvh;overflow-y:auto;display:flex;flex-direction:column;gap:16.8px;border:1px solid var(--color-divider-strong)}
-.dialog-title{font-size:18px;font-weight:600}
+/* ══ DIÁLOGOS ══════════════════════════════════════════════════════
+   <dialog> nativo abierto con showModal(): el navegador pone el diálogo en la capa
+   superior, atrapa el foco, cierra con Esc y vuelve inerte el resto de la página.
+   En móvil se presenta como "hoja" de iOS que sube desde abajo; en escritorio, centrado. */
+dialog.dialog{
+  color:var(--color-text);background:var(--color-surface);
+  border:1px solid var(--color-divider-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
+  padding:22.4px;margin:auto;width:min(480px,calc(100% - 32px));max-width:none;
+  max-height:min(92dvh,calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  overflow-y:auto;flex-direction:column;gap:16.8px;
+  /* El scroll del formulario no se encadena con la página de atrás */
+  overscroll-behavior:contain;
+  /* Estado cerrado / de salida */
+  opacity:0;
+  transition-property:opacity,transform,display,overlay;
+  transition-duration:.2s;transition-timing-function:var(--ease-in);
+  transition-behavior:allow-discrete;
+}
+dialog.dialog::backdrop{
+  background-color:rgb(0 0 0 / 0);
+  -webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);
+  overflow:hidden;overscroll-behavior:contain;
+  transition-property:background-color,backdrop-filter,display,overlay;
+  transition-duration:.2s;transition-timing-function:ease-out;
+  transition-behavior:allow-discrete;
+}
+/* Sin anidar CSS a propósito: en iOS < 17.2 una regla anidada se descartaría entera
+   y el diálogo quedaría abierto pero invisible (opacity:0). */
+dialog.dialog[open]:not([data-closing]){
+  display:flex;opacity:1;
+  transition-duration:.25s;transition-timing-function:var(--ease-out);
+}
+dialog.dialog[open]:not([data-closing])::backdrop{
+  background-color:rgb(0 0 0 / .55);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition-duration:.3s;
+}
+@starting-style{
+  dialog.dialog[open]:not([data-closing]){opacity:0}
+  dialog.dialog[open]:not([data-closing])::backdrop{background-color:rgb(0 0 0 / 0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+}
+/* Mientras sale (respaldo de Safari/Firefox) sigue visible como flex */
+dialog.dialog[open][data-closing]{display:flex}
+/* El movimiento (escala o subida) solo para quien no pidió reducirlo; si lo pidió, queda un fundido corto */
+@media (prefers-reduced-motion: no-preference){
+  dialog.dialog{transform:scale(.96)}
+  dialog.dialog[open]:not([data-closing]){
+    transform:none;
+    /* opacity, transform, display, overlay: la escala con muelle, el fundido corto */
+    transition-duration:.25s,var(--dur-spring),.25s,.25s;
+    transition-timing-function:var(--ease-out),var(--ease-spring),linear,linear;
+  }
+  @starting-style{ dialog.dialog[open]:not([data-closing]){transform:scale(.94)} }
+}
+@media (prefers-reduced-motion: reduce){ dialog.dialog,dialog.dialog::backdrop{transition-duration:.1s!important} }
+
+/* Móvil: hoja inferior con "agarradera", esquinas superiores redondeadas y zona segura */
+@media (max-width:760px){
+  dialog.dialog{
+    margin:auto 0 0;width:100%;max-width:100%;
+    max-height:calc(100dvh - 10px - env(safe-area-inset-top));
+    border-radius:20px 20px 0 0;border-bottom:none;
+    padding:8px calc(18px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+  }
+  dialog.dialog::before{
+    content:'';flex:none;align-self:center;width:36px;height:5px;border-radius:3px;
+    background:var(--color-divider-strong);margin-bottom:-4px;
+  }
+}
+@media (max-width:760px) and (prefers-reduced-motion: no-preference){
+  dialog.dialog{transform:translateY(100%)}
+  @starting-style{ dialog.dialog[open]:not([data-closing]){transform:translateY(100%)} }
+}
+@media (max-width:760px){
+  /* Arrastrando la hoja hacia abajo para cerrarla: el dedo manda, sin transición */
+  dialog.dialog.dragging{transition:none!important}
+  /* Guardar siempre a la vista, aunque el formulario sea largo */
+  .dialog-actions{
+    /* bottom negativo = padding inferior del diálogo: Chrome descuenta ese padding del área "pegajosa" */
+    position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;
+    margin:0 calc(-18px - env(safe-area-inset-right)) calc(-18px - env(safe-area-inset-bottom)) calc(-18px - env(safe-area-inset-left));
+    padding:11.2px calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
+    background:color-mix(in srgb,var(--color-surface) 90%, transparent);
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    border-top:1px solid var(--color-divider);
+  }
+}
+.dialog-title{font-size:1.25rem;font-weight:600;letter-spacing:-.01em}
+/* Alerta de confirmación (sustituye a confirm()): compacta y centrada también en móvil, como las alertas de iOS */
+dialog.dialog.alert{width:min(320px,calc(100% - 48px));margin:auto;border-radius:16px;border-bottom:1px solid var(--color-divider-strong);padding:20px;gap:14px;text-align:center}
+dialog.dialog.alert::before{content:none}
+dialog.dialog.alert .dialog-actions{position:static;margin:0;padding:0;background:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none;flex-direction:row-reverse}
+dialog.dialog.alert .dialog-actions .btn{flex:1}
+@media (max-width:760px) and (prefers-reduced-motion: no-preference){
+  dialog.dialog.alert{transform:scale(1.08)}
+  dialog.dialog.alert[open]:not([data-closing]){transform:none}
+  @starting-style{ dialog.dialog.alert[open]:not([data-closing]){transform:scale(1.08)} }
+}
+.alert-msg{font-size:0.875rem;color:var(--color-text-dim);line-height:1.45;white-space:pre-line}
+/* Menú "Más" de la barra inferior: lista agrupada al estilo de Ajustes de iOS */
+.sheet-list{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:var(--color-bg-2);box-shadow:inset 0 0 0 1px var(--color-divider)}
+.sheet-item{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 16px;background:transparent;border:none;color:var(--color-text);font:inherit;font-size:1rem;text-align:left;cursor:pointer;position:relative}
+.sheet-item + .sheet-item::before{content:'';position:absolute;top:0;left:52px;right:0;border-top:1px solid var(--color-divider)}
+.sheet-item:active{background:color-mix(in srgb,var(--color-text) 8%, transparent)}
+.sheet-item .ico{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--color-accent) 22%, transparent);color:var(--color-accent-300)}
+.sheet-item .chev{margin-left:auto;color:var(--color-text-dimmer)}
+.sheet-item[aria-current="page"]{color:var(--color-accent-300)}
 /* Casilla visible dentro de los diálogos (la regla .radio input de Nocturne oculta los nativos) */
-.check-row{display:flex;align-items:center;gap:8.4px;cursor:pointer;font-size:13px;min-height:44px}
+.check-row{display:flex;align-items:center;gap:8.4px;cursor:pointer;font-size:0.8125rem;min-height:44px}
 .check-row input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--color-accent);cursor:pointer}
 /* Bloque plegable para los campos que casi nunca se tocan */
 .mas-opciones{border-top:1px solid var(--color-divider);padding-top:8.4px}
-.mas-opciones > summary{cursor:pointer;font-size:13px;color:var(--color-accent);list-style:none;min-height:44px;display:flex;align-items:center;gap:6px}
+.mas-opciones > summary{cursor:pointer;font-size:0.8125rem;color:var(--color-accent);list-style:none;min-height:44px;display:flex;align-items:center;gap:6px}
 .mas-opciones > summary::-webkit-details-marker{display:none}
 .mas-opciones > summary::before{content:'▸';transition:transform .2s}
 .mas-opciones[open] > summary::before{transform:rotate(90deg)}
-.dialog-sub{font-size:13px;color:var(--color-text-dim);margin-top:0}
+.dialog-sub{font-size:0.8125rem;color:var(--color-text-dim);margin-top:0}
 .dialog-actions{display:flex;gap:8.4px;flex-direction:column}
 @media(min-width:480px){.dialog-actions{flex-direction:row-reverse}}
 
 /* Tab de navegación superior */
 .gl-tab{
   appearance:none;background:transparent;border:1px solid transparent;
-  border-radius:8px;padding:8px 11px;font:inherit;font-size:13px;font-weight:500;
+  border-radius:8px;padding:8px 11px;font:inherit;font-size:0.8125rem;font-weight:500;
   color:var(--color-text-dim);cursor:pointer;white-space:nowrap;min-height:38px;
   display:inline-flex;align-items:center;gap:6px;
 }
@@ -216,13 +342,14 @@ img.lighten{mix-blend-mode:lighten}
 .gl-row:hover{background-color:color-mix(in srgb,var(--color-text) 4%, transparent)}
 
 .gl-chip{
-  appearance:none;font:inherit;font-size:13px;cursor:pointer;
+  appearance:none;font:inherit;font-size:0.8125rem;cursor:pointer;
   padding:8px 13px;border-radius:8px;min-height:44px;display:inline-flex;align-items:center;
   border:1px solid var(--color-divider);background:transparent;color:var(--color-text);
 }
 .gl-chip:hover{border-color:var(--color-accent);color:var(--color-accent)}
 .gl-chip[aria-pressed="true"]{border-color:var(--color-accent);color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 12%, transparent)}
-.gl-chip.sm{padding:4px 9px;font-size:11.5px;min-height:0}
+.gl-chip:empty{display:none}
+.gl-chip.sm{padding:4px 9px;font-size:0.7188rem;min-height:0}
 
 /* Skeleton / carga */
 .skeleton{background:linear-gradient(100deg,var(--color-neutral-900) 30%,var(--color-neutral-800) 50%,var(--color-neutral-900) 70%);background-size:250% 100%;animation:sk 1.5s ease-in-out infinite;border-radius:8px}
@@ -231,19 +358,31 @@ img.lighten{mix-blend-mode:lighten}
 /* Estado vacío */
 .empty-state{text-align:center;padding:48px 20px;color:var(--color-text-dimmer)}
 .empty-state svg{opacity:.35;margin:0 auto 14px;display:block}
-.empty-state p{font-size:13px;line-height:1.6;max-width:280px;margin:0 auto}
+.empty-state p{font-size:0.8125rem;line-height:1.6;max-width:280px;margin:0 auto}
 .empty-state strong{color:var(--color-text-dim)}
 
 /* Toast */
+/* popover="manual": vive en la capa superior, así que se ve incluso sobre un diálogo
+   modal abierto (antes un error de validación quedaba tapado por el modal). */
 .toast{
-  position:fixed;bottom:96px;left:50%;transform:translateX(-50%);
+  position:fixed;inset:auto auto calc(32px + env(safe-area-inset-bottom)) 50%;margin:0;border:none;
+  translate:-50% 0;width:max-content;max-width:min(90vw,420px);
   background:var(--color-surface-2);color:var(--color-text);padding:11px 20px;border-radius:999px;
-  font-size:12.5px;font-weight:600;box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--color-divider-strong);
-  z-index:9999;animation:fadeup .25s ease;white-space:nowrap;max-width:90vw;
+  font-size:0.8125rem;font-weight:600;box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--color-divider-strong);
+  z-index:9999;text-align:center;text-wrap:balance;
+  opacity:0;transition:opacity .2s ease,translate .2s ease,display .2s,overlay .2s;transition-behavior:allow-discrete;
 }
+.toast:is(:popover-open,.visible){opacity:1}
+@starting-style{ .toast:popover-open{opacity:0} }
+@media (prefers-reduced-motion: no-preference){
+  .toast{translate:-50% 10px}
+  .toast:is(:popover-open,.visible){translate:-50% 0;transition-timing-function:var(--ease-spring);transition-duration:.45s}
+  @starting-style{ .toast:popover-open{translate:-50% 14px} }
+}
+/* En móvil, por encima de la barra de pestañas */
+@media(max-width:760px){ .toast{bottom:calc(72px + env(safe-area-inset-bottom))} }
 .toast.err{color:var(--danger);box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(248,113,113,.4)}
 .toast.warn{color:var(--warning);box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(251,191,36,.4)}
-@keyframes fadeup{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
 
 /* ══════════════════════════════════════════════════════════════════
    LOGIN
@@ -255,15 +394,15 @@ img.lighten{mix-blend-mode:lighten}
 .login-card{width:min(400px,100%);padding:33.6px 28px;gap:16.8px;display:flex;flex-direction:column}
 .login-brand{display:flex;align-items:center;gap:10px;justify-content:center}
 .login-brand img{width:44px;height:44px;border-radius:10px;display:block}
-.login-brand span{font-family:var(--font-heading);font-size:22px;font-weight:600}
-.login-value{font-size:14px;color:var(--color-text-dim);text-align:center;line-height:1.5}
-.login-footer{font-size:13px;color:var(--color-text-dimmer);text-align:center}
+.login-brand span{font-family:var(--font-heading);font-size:1.375rem;font-weight:600}
+.login-value{font-size:0.875rem;color:var(--color-text-dim);text-align:center;line-height:1.5}
+.login-footer{font-size:0.8125rem;color:var(--color-text-dimmer);text-align:center}
 .login-footer a{color:var(--color-accent);text-decoration:none;cursor:pointer}
-.auth-err{background:var(--danger-light);color:var(--danger);border-radius:8px;padding:9px 12px;font-size:12px;display:none}
+.auth-err{background:var(--danger-light);color:var(--danger);border-radius:8px;padding:9px 12px;font-size:0.75rem;display:none}
 .btn-google{
   display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:42px;
   padding:9px 16px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--color-divider);
-  background:transparent;color:var(--color-text);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;
+  background:transparent;color:var(--color-text);font-size:0.8125rem;font-weight:600;cursor:pointer;font-family:inherit;
 }
 .btn-google:hover{background:color-mix(in srgb,var(--color-text) 6%, transparent)}
 .google-icon{width:18px;height:18px;flex-shrink:0}
@@ -275,8 +414,9 @@ img.lighten{mix-blend-mode:lighten}
 .app-shell.visible{display:flex}
 
 header.topheader{
-  position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--color-bg) 88%, transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  position:sticky;top:0;z-index:20;background:var(--material-bar);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  transition:border-color .2s,background-color .2s;
   border-bottom:1px solid var(--color-divider);
   display:flex;align-items:center;gap:11.2px;flex-wrap:wrap;
   /* El header queda bajo la barra de estado en iOS standalone: se respeta el notch */
@@ -284,9 +424,9 @@ header.topheader{
 }
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0}
 .brand img{width:26px;height:26px;border-radius:6px;display:block;flex-shrink:0}
-.brand-name{font-family:var(--font-heading);font-weight:500;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
-.brand-sep{border-left:1px solid var(--color-divider);padding-left:8.4px;margin-left:2.8px;font-size:12px;color:var(--color-text-dimmer);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
-.sync-indicator{display:flex;align-items:center;gap:5px;font-size:10.5px;color:var(--color-text-dimmer);margin-right:6px}
+.brand-name{font-family:var(--font-heading);font-weight:500;font-size:1.0625rem;letter-spacing:-.01em;white-space:nowrap}
+.brand-sep{border-left:1px solid var(--color-divider);padding-left:8.4px;margin-left:2.8px;font-size:0.75rem;color:var(--color-text-dimmer);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:160px}
+.sync-indicator{display:flex;align-items:center;gap:5px;font-size:0.6875rem;color:var(--color-text-dimmer);margin-right:6px}
 .sync-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0}
 .sync-dot.ok{background:var(--color-accent)}
 .sync-dot.syncing{background:var(--warning);animation:pulse-dot 1s infinite}
@@ -308,24 +448,31 @@ nav.gl-nav{display:flex;gap:2.8px;flex-wrap:wrap}
   }
 }
 
+/* Cabecera consciente del scroll (scroll-state queries, mejora progresiva): arriba del todo
+   se funde con el fondo, sin línea; al bajar aparece la línea divisoria. Donde no hay soporte
+   la línea se ve siempre, que es como estaba. */
+html{container-type:scroll-state;container-name:pagina}
+@container pagina not scroll-state(scrollable: top){
+  header.topheader{border-bottom-color:transparent;background:var(--color-bg)}
+}
+
 /* Bottom nav (móvil) */
 .bottom-nav{
-  display:none;position:sticky;bottom:0;z-index:20;background:color-mix(in srgb,var(--color-bg) 92%, transparent);
-  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--color-divider);
+  display:none;position:sticky;bottom:0;z-index:20;background:var(--material-bar);
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--color-divider);
   padding:4px calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left));
   align-items:stretch;justify-content:space-around;gap:2px;
 }
 .bn-item{
   flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  padding:6px 1px;min-height:52px;background:transparent;border:none;color:var(--color-text-dimmer);
-  border-radius:8px;font-size:10px;font-weight:600;cursor:pointer;
+  padding:6px 1px;min-height:50px;background:transparent;border:none;color:var(--color-text-dimmer);
+  border-radius:8px;font-size:0.6875rem;font-weight:600;cursor:pointer;letter-spacing:.01em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-/* Con 7 pestañas hay que apretar la etiqueta en pantallas angostas antes que recortarla */
-@media(max-width:430px){ .bn-item{font-size:9px;gap:1px} .bn-item svg{width:18px;height:18px} }
-@media(max-width:350px){ .bn-item{font-size:8px} .bn-item svg{width:17px;height:17px} }
-.bn-item svg{flex-shrink:0}
-.bn-item[aria-current="page"]{color:var(--color-accent)}
+/* La HIG de Apple limita la barra de pestañas a 5: las 4 secciones más usadas y "Más"
+   (Precios, Análisis y Ajustes van en una hoja). Así las etiquetas no bajan de 11px. */
+.bn-item svg{flex-shrink:0;width:24px;height:24px}
+.bn-item[aria-current="page"],.bn-item.on{color:var(--color-accent)}
 @media(max-width:760px){
   .bottom-nav{display:flex}
   body{padding-bottom:0}
@@ -334,11 +481,30 @@ nav.gl-nav{display:flex;gap:2.8px;flex-wrap:wrap}
 main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
   padding:22.4px calc(22.4px + env(safe-area-inset-right)) 67.2px calc(22.4px + env(safe-area-inset-left))}
 .view{display:none;flex-direction:column;gap:16.8px}
-.view.active{display:flex;animation:viewIn .22s ease}
+
+/* ── Transición entre secciones (View Transitions) ──
+   Cabecera y barra de pestañas tienen nombre propio, así se quedan quietas; solo el
+   contenido (main) se desliza en la dirección de la navegación, como un cambio de pestaña. */
+header.topheader{view-transition-name:cabecera}
+.bottom-nav{view-transition-name:pestanas}
+main.main{view-transition-name:contenido}
+/* El grupo no se anima: si no, al volver arriba (scrollTo) el contenido viejo "viajaría" en vertical */
+::view-transition-group(contenido){animation:none}
+@keyframes vt-sale-izq{to{opacity:0;transform:translateX(-28px)}}
+@keyframes vt-entra-der{from{opacity:0;transform:translateX(28px)}}
+@keyframes vt-sale-der{to{opacity:0;transform:translateX(28px)}}
+@keyframes vt-entra-izq{from{opacity:0;transform:translateX(-28px)}}
+html:active-view-transition-type(forward)::view-transition-old(contenido){animation:vt-sale-izq .2s var(--ease-in) both}
+html:active-view-transition-type(forward)::view-transition-new(contenido){animation:vt-entra-der .32s var(--ease-out) both}
+html:active-view-transition-type(backward)::view-transition-old(contenido){animation:vt-sale-der .2s var(--ease-in) both}
+html:active-view-transition-type(backward)::view-transition-new(contenido){animation:vt-entra-izq .32s var(--ease-out) both}
+@media (prefers-reduced-motion: reduce){
+  ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*){animation:none!important}
+}
+.view.active{display:flex}
 /* El contenido se pinta dentro de un div interno (#resumen-body, etc.), así que el gap de
    .view no separaba nada: las tarjetas quedaban pegadas una contra otra. */
 .view > div{display:flex;flex-direction:column;gap:16.8px;min-width:0}
-@keyframes viewIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
 
 /* ══════════════════════════════════════════════════════════════════
    ANIMACIONES
@@ -346,87 +512,84 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 ══════════════════════════════════════════════════════════════════ */
 @keyframes riseIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
 @keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
-@keyframes dialogIn{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
-@keyframes backdropIn{from{opacity:0}to{opacity:1}}
 /* Barrido izquierda→derecha. Con preserveAspectRatio="none" el SVG se estira sin mantener
    proporción, así que stroke-dasharray daría largos distorsionados: clip-path no depende de eso. */
 @keyframes revealRight{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
 @keyframes growWidth{from{width:0}}
 @keyframes growBar{from{transform:scaleY(0)}to{transform:scaleY(1)}}
 
-/* Entrada escalonada de las tarjetas de cada vista: da sensación de que la vista "arma"
-   el contenido en vez de aparecer de golpe. Solo las 8 primeras, para no retrasar nada. */
-.view.active > div > *{animation:riseIn .32s cubic-bezier(.22,.61,.36,1) both}
-.view.active > div > *:nth-child(1){animation-delay:.02s}
-.view.active > div > *:nth-child(2){animation-delay:.06s}
-.view.active > div > *:nth-child(3){animation-delay:.10s}
-.view.active > div > *:nth-child(4){animation-delay:.14s}
-.view.active > div > *:nth-child(5){animation-delay:.18s}
-.view.active > div > *:nth-child(6){animation-delay:.22s}
-.view.active > div > *:nth-child(7){animation-delay:.26s}
-.view.active > div > *:nth-child(n+8){animation-delay:.30s}
-
-/* Las tarjetas dentro de una rejilla entran en cascada horizontal */
-.grid-auto-290 > *,.grid-auto-190 > *,.grid-auto-180 > *,.grid-auto-400 > *{animation:popIn .3s ease both}
-.grid-auto-290 > *:nth-child(2),.grid-auto-190 > *:nth-child(2),.grid-auto-180 > *:nth-child(2),.grid-auto-400 > *:nth-child(2){animation-delay:.05s}
-.grid-auto-290 > *:nth-child(3),.grid-auto-190 > *:nth-child(3),.grid-auto-180 > *:nth-child(3),.grid-auto-400 > *:nth-child(3){animation-delay:.10s}
-.grid-auto-290 > *:nth-child(4),.grid-auto-190 > *:nth-child(4),.grid-auto-180 > *:nth-child(4),.grid-auto-400 > *:nth-child(4){animation-delay:.15s}
-.grid-auto-290 > *:nth-child(n+5),.grid-auto-190 > *:nth-child(n+5),.grid-auto-180 > *:nth-child(n+5),.grid-auto-400 > *:nth-child(n+5){animation-delay:.20s}
-
-/* Filas de tabla: aparecen de a poco al renderizar */
-.table tbody tr{animation:riseIn .26s ease both}
-.table tbody tr:nth-child(2){animation-delay:.03s}
-.table tbody tr:nth-child(3){animation-delay:.06s}
-.table tbody tr:nth-child(4){animation-delay:.09s}
-.table tbody tr:nth-child(5){animation-delay:.12s}
-.table tbody tr:nth-child(n+6){animation-delay:.15s}
-
-/* Modales */
-.dialog-backdrop.open{animation:backdropIn .18s ease}
-.dialog-backdrop.open .dialog{animation:dialogIn .26s cubic-bezier(.22,.61,.36,1)}
-
-/* Realimentación al tocar: en móvil es lo que hace que un botón se sienta pulsado */
-.btn,.gl-chip,.bn-item,.accent-btn{transition:transform .12s ease,background .15s,color .15s,border-color .15s,box-shadow .15s}
-.btn:active,.gl-chip:active,.accent-btn:active{transform:scale(.97)}
-.bn-item:active{transform:scale(.92)}
-.btn-icon{transition:transform .12s ease,color .15s,background .15s}
-.btn-icon:active{transform:scale(.88)}
-.card{transition:box-shadow .2s ease,transform .2s ease}
+/* Realimentación al tocar: los cambios de color valen para todos; el "hundirse" del botón
+   (escala) solo si el sistema no pide reducir movimiento. */
+.btn,.gl-chip,.bn-item,.accent-btn,.btn-icon{transition:transform .12s ease,background .15s,color .15s,border-color .15s,box-shadow .15s}
+.card{transition:box-shadow .2s ease}
 .maint-card:hover,.stat-cell:hover{box-shadow:var(--shadow-md)}
 .gl-tab{transition:color .18s,box-shadow .18s,background .18s}
 
+/* ANIMACIONES DECORATIVAS — solo con prefers-reduced-motion: no-preference.
+   Quien pide menos movimiento ve el contenido directamente en su sitio, sin anular
+   a lo bruto todas las duraciones (la guía de Chrome desaconseja el truco global). */
+@media (prefers-reduced-motion: no-preference){
+.btn:active,.gl-chip:active,.accent-btn:active{transform:scale(.97)}
+.bn-item:active{transform:scale(.92)}
+.btn-icon:active{transform:scale(.88)}
+/* Entrada escalonada de las tarjetas de cada vista: da sensación de que la vista "arma"
+   el contenido en vez de aparecer de golpe. Solo las 8 primeras, para no retrasar nada.
+   Todo va bajo .view.entering (la clase dura lo que dura la entrada), así que cuando
+   Firestore trae datos nuevos y se repinta la vista, las tarjetas NO vuelven a animarse. */
+.view.entering > div > *{animation:riseIn .32s cubic-bezier(.22,.61,.36,1) both}
+.view.entering > div > *:nth-child(1){animation-delay:.02s}
+.view.entering > div > *:nth-child(2){animation-delay:.06s}
+.view.entering > div > *:nth-child(3){animation-delay:.10s}
+.view.entering > div > *:nth-child(4){animation-delay:.14s}
+.view.entering > div > *:nth-child(5){animation-delay:.18s}
+.view.entering > div > *:nth-child(6){animation-delay:.22s}
+.view.entering > div > *:nth-child(7){animation-delay:.26s}
+.view.entering > div > *:nth-child(n+8){animation-delay:.30s}
+
+/* Las tarjetas dentro de una rejilla entran en cascada horizontal */
+.view.entering .grid-auto-290 > *,.view.entering .grid-auto-190 > *,.view.entering .grid-auto-180 > *,.view.entering .grid-auto-400 > *{animation:popIn .3s ease both}
+.view.entering .grid-auto-290 > *:nth-child(2),.view.entering .grid-auto-190 > *:nth-child(2),.view.entering .grid-auto-180 > *:nth-child(2),.view.entering .grid-auto-400 > *:nth-child(2){animation-delay:.05s}
+.view.entering .grid-auto-290 > *:nth-child(3),.view.entering .grid-auto-190 > *:nth-child(3),.view.entering .grid-auto-180 > *:nth-child(3),.view.entering .grid-auto-400 > *:nth-child(3){animation-delay:.10s}
+.view.entering .grid-auto-290 > *:nth-child(4),.view.entering .grid-auto-190 > *:nth-child(4),.view.entering .grid-auto-180 > *:nth-child(4),.view.entering .grid-auto-400 > *:nth-child(4){animation-delay:.15s}
+.view.entering .grid-auto-290 > *:nth-child(n+5),.view.entering .grid-auto-190 > *:nth-child(n+5),.view.entering .grid-auto-180 > *:nth-child(n+5),.view.entering .grid-auto-400 > *:nth-child(n+5){animation-delay:.20s}
+
+/* Filas de tabla: aparecen de a poco al renderizar */
+.view.entering .table tbody tr{animation:riseIn .26s ease both}
+.view.entering .table tbody tr:nth-child(2){animation-delay:.03s}
+.view.entering .table tbody tr:nth-child(3){animation-delay:.06s}
+.view.entering .table tbody tr:nth-child(4){animation-delay:.09s}
+.view.entering .table tbody tr:nth-child(5){animation-delay:.12s}
+.view.entering .table tbody tr:nth-child(n+6){animation-delay:.15s}
+
 /* Barras y gráficas: se dibujan solas al entrar */
-.progress-fill{animation:growWidth .7s cubic-bezier(.22,.61,.36,1)}
-.stackbar > *{animation:growWidth .8s cubic-bezier(.22,.61,.36,1) both}
-.stackbar > *:nth-child(2){animation-delay:.1s}
-.stackbar > *:nth-child(3){animation-delay:.2s}
-.svgchart .chart-reveal{animation:revealRight .95s cubic-bezier(.22,.61,.36,1) both}
-.svgchart .chart-dot{animation:popIn .32s ease both;animation-delay:.85s}
-.bcol .bfill{transform-origin:bottom;animation:growBar .55s cubic-bezier(.22,.61,.36,1) both}
-.bcol:nth-child(2) .bfill{animation-delay:.05s}
-.bcol:nth-child(3) .bfill{animation-delay:.10s}
-.bcol:nth-child(4) .bfill{animation-delay:.15s}
-.bcol:nth-child(5) .bfill{animation-delay:.20s}
-.bcol:nth-child(n+6) .bfill{animation-delay:.25s}
+.view.entering .progress-fill{animation:growWidth .7s cubic-bezier(.22,.61,.36,1)}
+.view.entering .stackbar > *{animation:growWidth .8s cubic-bezier(.22,.61,.36,1) both}
+.view.entering .stackbar > *:nth-child(2){animation-delay:.1s}
+.view.entering .stackbar > *:nth-child(3){animation-delay:.2s}
+.view.entering .svgchart .chart-reveal{animation:revealRight .95s cubic-bezier(.22,.61,.36,1) both}
+.view.entering .svgchart .chart-dot{animation:popIn .32s ease both;animation-delay:.85s}
+.view.entering .bcol .bfill{transform-origin:bottom;animation:growBar .55s cubic-bezier(.22,.61,.36,1) both}
+.view.entering .bcol:nth-child(2) .bfill{animation-delay:.05s}
+.view.entering .bcol:nth-child(3) .bfill{animation-delay:.10s}
+.view.entering .bcol:nth-child(4) .bfill{animation-delay:.15s}
+.view.entering .bcol:nth-child(5) .bfill{animation-delay:.20s}
+.view.entering .bcol:nth-child(n+6) .bfill{animation-delay:.25s}
 
 /* Cifra protagonista */
-.hero-big{animation:popIn .45s cubic-bezier(.22,.61,.36,1) both;animation-delay:.08s}
-
-/* Quien pida menos movimiento no ve nada de lo anterior */
+.view.entering .hero-big{animation:popIn .45s cubic-bezier(.22,.61,.36,1) both;animation-delay:.08s}
+}
+/* Con movimiento reducido: el skeleton deja de "barrer" y el punto de sincronización no parpadea */
 @media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{
-    animation-duration:.01ms!important;animation-iteration-count:1!important;
-    transition-duration:.01ms!important;scroll-behavior:auto!important;
-  }
+  .skeleton,.sync-dot.syncing{animation:none}
 }
 
 .view-hdr{display:flex;align-items:center;gap:8.4px;flex-wrap:wrap}
-.view-hdr h4{font-size:19px;margin-right:auto}
+.view-hdr h4{font-size:1.1875rem;margin-right:auto}
 /* Agrupa tarjetas bajo un encabezado, para separar papeles de mantenimiento */
 .sec-group{display:flex;flex-direction:column;gap:11.2px}
 .sec-head{display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap}
-.sec-head h5{margin:0;font-size:15px}
-.sec-head span{font-size:11px;color:var(--color-text-dimmer);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
+.sec-head h5{margin:0;font-size:0.9375rem}
+.sec-head span{font-size:0.6875rem;color:var(--color-text-dimmer);text-transform:uppercase;letter-spacing:.06em;font-weight:700}
 /* En móvil el título ocupa su propia línea y los controles quedan juntos debajo,
    en vez de que el primero se separe solo a la derecha al hacer wrap */
 @media(max-width:760px){
@@ -447,18 +610,18 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 /* ── Héroe (Resumen) ── */
 .hero-card{padding:22.4px;gap:11.2px}
 .hero-num{display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap}
-.hero-big{font-family:var(--font-heading);font-size:64px;font-weight:500;letter-spacing:-.03em;line-height:1}
-.hero-unit{font-size:16px;color:var(--color-text-dim)}
-.hero-copy{font-size:14px;color:var(--color-text-dim);line-height:1.5}
+.hero-big{font-family:var(--font-heading);font-size:4rem;font-weight:500;letter-spacing:-.03em;line-height:1}
+.hero-unit{font-size:1rem;color:var(--color-text-dim)}
+.hero-copy{font-size:0.875rem;color:var(--color-text-dim);line-height:1.5}
 .hero-copy b{color:var(--color-text)}
 .hero-copy .hl{color:var(--color-accent-300);font-weight:600}
-.spark-foot{display:flex;justify-content:space-between;font-size:11px;color:var(--color-text-dimmer)}
+.spark-foot{display:flex;justify-content:space-between;font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 .stat-cell{padding:16.8px;gap:2.8px}
-.stat-cell .lbl{font-size:11px;color:var(--color-text-dim)}
-.stat-cell .val{font-family:var(--font-heading);font-size:26px;font-weight:500;line-height:1.1}
-.stat-cell .ctx{font-size:11px;color:var(--color-text-dimmer)}
-.stat-cell.sm .val{font-size:22px}
+.stat-cell .lbl{font-size:0.6875rem;color:var(--color-text-dim)}
+.stat-cell .val{font-family:var(--font-heading);font-size:1.625rem;font-weight:500;line-height:1.1}
+.stat-cell .ctx{font-size:0.6875rem;color:var(--color-text-dimmer)}
+.stat-cell.sm .val{font-size:1.375rem}
 
 .progress-track{height:8px;border-radius:999px;background:var(--color-neutral-900);overflow:hidden}
 .progress-fill{height:100%;background:var(--color-accent);border-radius:999px;transition:width .5s ease}
@@ -467,30 +630,30 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 .reminder-card{flex-direction:row;align-items:center;gap:16.8px;padding:16.8px 22.4px;flex-wrap:wrap}
 .reminder-card .bell{color:var(--color-accent);flex:none}
 .reminder-card .txt{flex:1;min-width:200px}
-.reminder-card .txt h5{font-size:17px}
-.reminder-card .txt p{font-size:13px;color:var(--color-text-dim);margin-top:2px}
+.reminder-card .txt h5{font-size:1.0625rem}
+.reminder-card .txt p{font-size:0.8125rem;color:var(--color-text-dim);margin-top:2px}
 
 /* Papeles resumen mini-card */
 .paper-cell{border-radius:8px;padding:11.2px;box-shadow:inset 0 0 0 1px var(--color-divider);display:flex;flex-direction:column;gap:3px}
-.paper-cell .nm{font-size:12px;color:var(--color-text-dim)}
-.paper-cell .plazo{font-family:var(--font-heading);font-size:18px;margin:2px 0}
-.paper-cell .foot{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--color-text-dimmer)}
+.paper-cell .nm{font-size:0.75rem;color:var(--color-text-dim)}
+.paper-cell .plazo{font-family:var(--font-heading);font-size:1.125rem;margin:2px 0}
+.paper-cell .foot{display:flex;justify-content:space-between;align-items:center;font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 /* Lista tanqueos recientes */
 .rowlist{padding:0}
 .rowlist .rowlist-hdr{padding:16.8px 22.4px 8.4px;display:flex;align-items:center;gap:8px}
 .rowitem{display:grid;grid-template-columns:1fr auto;gap:11.2px;padding:11.2px 22.4px;align-items:center}
-.rowitem .ti{font-size:14px}
-.rowitem .su{font-size:12px;color:var(--color-text-dimmer);margin-top:2px}
-.rowitem .kv{text-align:right;font-family:var(--font-heading);font-size:18px}
-.rowitem .ku{font-size:11px;color:var(--color-text-dimmer);text-align:right}
+.rowitem .ti{font-size:0.875rem}
+.rowitem .su{font-size:0.75rem;color:var(--color-text-dimmer);margin-top:2px}
+.rowitem .kv{text-align:right;font-family:var(--font-heading);font-size:1.125rem}
+.rowitem .ku{font-size:0.6875rem;color:var(--color-text-dimmer);text-align:right}
 
 /* Barra apilada de costos */
 .stackbar{display:flex;height:28px;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--color-divider)}
 .stackbar .seg1{background:var(--color-accent)}
 .stackbar .seg2{background:var(--color-accent-700)}
 .stackbar .seg3{background:var(--color-neutral-800)}
-.legend{display:flex;gap:11.2px 16.8px;flex-wrap:wrap;font-size:11px;color:var(--color-text-dim)}
+.legend{display:flex;gap:11.2px 16.8px;flex-wrap:wrap;font-size:0.6875rem;color:var(--color-text-dim)}
 .legend .sw{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:5px;vertical-align:-1px}
 
 /* Barras costo/tanqueo (Análisis) */
@@ -498,38 +661,38 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 .barchart .bcol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:5.6px;height:100%}
 .barchart .bfill{border-radius:8px 8px 0 0;background:color-mix(in srgb,var(--color-accent) 28%, transparent);box-shadow:inset 0 0 0 1px var(--color-accent-700)}
 .barchart .bfill.now{background:var(--color-accent);box-shadow:none}
-.barchart .blbl{font-size:11px;text-align:center;color:var(--color-text-dimmer);line-height:1.4}
+.barchart .blbl{font-size:0.6875rem;text-align:center;color:var(--color-text-dimmer);line-height:1.4}
 .barchart .blbl.now{opacity:.9;color:var(--color-text-dim)}
 
 /* Mantenimiento */
 .maint-card{padding:16.8px;gap:8.4px}
 .maint-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.maint-hdr h5{font-size:17px}
-.maint-copy{font-size:13px;color:var(--color-text-dim)}
-.maint-foot{display:flex;justify-content:space-between;font-size:12px;color:var(--color-text-dimmer)}
-.maint-km{font-size:11px;color:var(--color-text-dimmer)}
+.maint-hdr h5{font-size:1.0625rem}
+.maint-copy{font-size:0.8125rem;color:var(--color-text-dim)}
+.maint-foot{display:flex;justify-content:space-between;font-size:0.75rem;color:var(--color-text-dimmer)}
+.maint-km{font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 /* Ajustes: color de acento */
 .accent-swatches{display:flex;gap:11.2px;flex-wrap:wrap}
 .accent-btn{display:flex;flex-direction:column;align-items:center;gap:5.6px;padding:8.4px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;font:inherit;min-height:44px}
 .accent-btn:hover{background:color-mix(in srgb,var(--color-text) 6%, transparent)}
 .accent-btn .dot{width:34px;height:34px;border-radius:50%}
-.accent-btn span{font-size:12px;color:var(--color-text-dim)}
+.accent-btn span{font-size:0.75rem;color:var(--color-text-dim)}
 .accent-btn.sel{box-shadow:none}
 
 /* Estaciones */
 .station-row{display:flex;align-items:center;gap:8.4px;padding:8.4px 11.2px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--color-divider)}
-.station-row .nm{flex:1;font-size:14px}
-.station-row .ct{font-size:12px;color:var(--color-text-dimmer)}
+.station-row .nm{flex:1;font-size:0.875rem}
+.station-row .ct{font-size:0.75rem;color:var(--color-text-dimmer)}
 .station-form{display:flex;gap:8.4px;align-items:flex-end;flex-wrap:wrap}
 .station-form .field{flex:1;min-width:180px}
 
 /* Modal tanqueo */
-.odo-input{font-size:28px;min-height:56px;padding:8.4px 11.2px;font-variant-numeric:tabular-nums;font-family:var(--font-heading)}
-.mid-input{font-size:20px;min-height:48px;font-variant-numeric:tabular-nums}
+.odo-input{font-size:1.75rem;min-height:56px;padding:8.4px 11.2px;font-variant-numeric:tabular-nums;font-family:var(--font-heading)}
+.mid-input{font-size:1.25rem;min-height:48px;font-variant-numeric:tabular-nums}
 .preview-box{border-radius:8px;padding:11.2px 16.8px;background:color-mix(in srgb,var(--color-accent) 10%, transparent);box-shadow:inset 0 0 0 1px var(--color-accent-800)}
-.preview-box .kick{font-size:10px;color:var(--color-accent);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:4px}
-.preview-box .body{font-size:14px;color:var(--color-text)}
+.preview-box .kick{font-size:0.6875rem;color:var(--color-accent);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:4px}
+.preview-box .body{font-size:0.875rem;color:var(--color-text)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 /* Viajes favoritos */
 .fav-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:8.4px}
@@ -538,17 +701,17 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
   padding:8.4px 11.2px;min-height:52px;background:transparent;border:none;border-radius:8px;cursor:pointer;color:var(--color-text);text-align:left;font:inherit}
 .fav-main:hover{background:color-mix(in srgb,var(--color-accent) 8%,transparent)}
 .fav-main:active{transform:scale(.98)}
-.fav-ruta{font-size:14px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fav-ruta{font-size:0.875rem;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* El detalle se ajusta en vez de recortarse: el costo estimado va al final y es lo más útil */
-.fav-meta{font-size:11px;color:var(--color-text-dimmer);max-width:100%;line-height:1.4}
-.fav-star{font-size:17px;line-height:1}
+.fav-meta{font-size:0.6875rem;color:var(--color-text-dimmer);max-width:100%;line-height:1.4}
+.fav-star{font-size:1.0625rem;line-height:1}
 .fav-star.on{color:var(--warning)}
 
 /* Charts SVG genéricos */
 .svgchart{width:100%;height:auto;display:block;overflow:visible}
 
 @media(max-width:480px){
-  .hero-big{font-size:46px}
+  .hero-big{font-size:2.875rem}
   main.main{padding:14px calc(14px + env(safe-area-inset-right)) 90px calc(14px + env(safe-area-inset-left))}
 }
 </style>
@@ -643,39 +806,30 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
 
   <nav class="bottom-nav" id="bottom-nav" aria-label="Navegación principal móvil">
     <button class="bn-item" data-view="resumen" aria-current="page">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M240,120,131.65,32.63a8,8,0,0,0-7.3,0L16,120a8,8,0,0,0,5,14.29H40v80a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8v-80h19a8,8,0,0,0,5-14.29ZM192,208H64V120.62l64-51.2,64,51.2Z"/></svg>
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,120,131.65,32.63a8,8,0,0,0-7.3,0L16,120a8,8,0,0,0,5,14.29H40v80a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8v-80h19a8,8,0,0,0,5-14.29ZM192,208H64V120.62l64-51.2,64,51.2Z"/></svg>
       Resumen
     </button>
     <button class="bn-item" data-view="historial">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M136,80v43.72l36.44,21.86a8,8,0,0,1-8.88,13.32l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48a95.44,95.44,0,0,0-67.88,28.11C52.6,67.14,45,74.68,37.63,82.35L32.15,63.74a8,8,0,0,0-15.36,4.52L28.62,107.9a8,8,0,0,0,9.9,5.4l39.75-11.9a8,8,0,1,0-4.58-15.34l-19.55,5.85C71.13,74.7,97.7,48,128,48a80,80,0,1,1-76.31,104.79,8,8,0,1,0-15.19,5A96,96,0,1,0,128,32Z"/></svg>
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M136,80v43.72l36.44,21.86a8,8,0,0,1-8.88,13.32l-40-24A8,8,0,0,1,120,128V80a8,8,0,0,1,16,0Zm-8-48a95.44,95.44,0,0,0-67.88,28.11C52.6,67.14,45,74.68,37.63,82.35L32.15,63.74a8,8,0,0,0-15.36,4.52L28.62,107.9a8,8,0,0,0,9.9,5.4l39.75-11.9a8,8,0,1,0-4.58-15.34l-19.55,5.85C71.13,74.7,97.7,48,128,48a80,80,0,1,1-76.31,104.79,8,8,0,1,0-15.19,5A96,96,0,1,0,128,32Z"/></svg>
       Historial
     </button>
     <button class="bn-item" data-view="viajes">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M240,112H229.2L201.42,49.5A16,16,0,0,0,186.8,40H69.2a16,16,0,0,0-14.62,9.5L26.8,112H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16V192h96v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V128h8a8,8,0,0,0,0-16ZM69.2,56H186.8l24.89,56H44.31ZM64,208H40V192H64Zm128,0V192h24v16Zm24-32H40V128H216ZM56,152a8,8,0,0,1,8-8H88a8,8,0,0,1,0,16H64A8,8,0,0,1,56,152Zm104,0a8,8,0,0,1,8-8h24a8,8,0,0,1,0,16H168A8,8,0,0,1,160,152Z"/></svg>
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M240,112H229.2L201.42,49.5A16,16,0,0,0,186.8,40H69.2a16,16,0,0,0-14.62,9.5L26.8,112H16a8,8,0,0,0,0,16h8v80a16,16,0,0,0,16,16H64a16,16,0,0,0,16-16V192h96v16a16,16,0,0,0,16,16h24a16,16,0,0,0,16-16V128h8a8,8,0,0,0,0-16ZM69.2,56H186.8l24.89,56H44.31ZM64,208H40V192H64Zm128,0V192h24v16Zm24-32H40V128H216ZM56,152a8,8,0,0,1,8-8H88a8,8,0,0,1,0,16H64A8,8,0,0,1,56,152Zm104,0a8,8,0,0,1,8-8h24a8,8,0,0,1,0,16H168A8,8,0,0,1,160,152Z"/></svg>
       Viajes
     </button>
-    <button class="bn-item" data-view="precios">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm12,143.6V176a12,12,0,0,1-24,0v-8.1a35.68,35.68,0,0,1-22.1-15.6,12,12,0,0,1,20.4-12.6c2,3.3,6.1,5.3,10.7,5.3h8.6c6,0,10.9-4.1,10.9-9.1s-4.9-9.1-10.9-9.1H121.4c-19.2,0-34.9-14.4-34.9-32.1,0-15.4,11.9-28.3,27.5-31.4V56a12,12,0,0,1,24,0v7.5a35.68,35.68,0,0,1,22.1,15.6,12,12,0,0,1-20.4,12.6c-2-3.3-6.1-5.3-10.7-5.3h-8.6c-6,0-10.9,4.1-10.9,9.1s4.9,9.1,10.9,9.1h12.2c19.2,0,34.9,14.4,34.9,32.1C167.5,151.6,155.6,164.5,140,167.6Z"/></svg>
-      Precios
-    </button>
     <button class="bn-item" data-view="mantenimiento">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M226.76,69.66a8,8,0,0,0-13-2.68l-31.32,31.32a20,20,0,0,1-28.28-28.28l31.32-31.32a8,8,0,0,0-2.68-13,64,64,0,0,0-79.9,79.9L36.69,171.31a32,32,0,0,0,45.25,45.25L147.9,151.42a64,64,0,0,0,79.9-79.9Z"/></svg>
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M226.76,69.66a8,8,0,0,0-13-2.68l-31.32,31.32a20,20,0,0,1-28.28-28.28l31.32-31.32a8,8,0,0,0-2.68-13,64,64,0,0,0-79.9,79.9L36.69,171.31a32,32,0,0,0,45.25,45.25L147.9,151.42a64,64,0,0,0,79.9-79.9Z"/></svg>
       Taller
     </button>
-    <button class="bn-item" data-view="analisis">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0v94.37L90.73,98a8,8,0,0,1,10.07-.38l58.81,44.11L218.73,90a8,8,0,1,1,10.54,12l-64,56a8,8,0,0,1-10.07.38L96.39,114.29,40,163.63V200H224A8,8,0,0,1,232,208Z"/></svg>
-      Análisis
-    </button>
-    <button class="bn-item" data-view="ajustes">
-      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor"><path d="M128,80a48,48,0,1,0,48,48A48.05,48.05,0,0,0,128,80Zm0,80a32,32,0,1,1,32-32A32,32,0,0,1,128,160Zm88-29.84q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.6,107.6,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186.2,40.55a8,8,0,0,0-3.93-6,107.29,107.29,0,0,0-26.25-10.87,8,8,0,0,0-7.06,1.49L130.32,40.09q-2.16-.06-4.32,0L107.36,25.17a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,74.05,34.57a8,8,0,0,0-3.93,6L67.48,64.3q-1.56,1.48-3,3L40.55,69.8a8,8,0,0,0-6,3.93,107.29,107.29,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40.09,125.68q-.06,2.16,0,4.32L25.17,148.64a8,8,0,0,0-1.48,7.06,107.6,107.6,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.48,1.56,3,3L69.8,215.45a8,8,0,0,0,3.93,6,107.29,107.29,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49l18.64-14.92q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.6,107.6,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3l23.72-2.64a8,8,0,0,0,6-3.93,107.29,107.29,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06Z" opacity="0"/><path d="M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Zm88-27.84,14.5-18.13a8,8,0,0,0,1.48-7.06,103.8,103.8,0,0,0-10.13-24.44,8,8,0,0,0-6-3.93l-23-2.55-2.55-2.55-2.55-23a8,8,0,0,0-3.93-6,103.4,103.4,0,0,0-24.44-10.13,8,8,0,0,0-7.06,1.48L134.16,40.5q-2.16-.06-4.32,0L111.71,26a8,8,0,0,0-7.06-1.48A103.8,103.8,0,0,0,80.21,34.65a8,8,0,0,0-3.93,6l-2.55,23-2.55,2.55-23,2.55a8,8,0,0,0-6,3.93A103.4,103.4,0,0,0,32.05,96.6a8,8,0,0,0,1.48,7.06L48,121.79q-.06,2.21,0,4.42L33.53,144.34a8,8,0,0,0-1.48,7.06,103.8,103.8,0,0,0,10.13,24.44,8,8,0,0,0,6,3.93l23,2.55,2.55,2.55,2.55,23a8,8,0,0,0,3.93,6,103.4,103.4,0,0,0,24.44,10.13,8,8,0,0,0,7.06-1.48l18.13-14.5q2.16.06,4.32,0l18.13,14.5a8,8,0,0,0,7.06,1.48,103.8,103.8,0,0,0,24.44-10.13,8,8,0,0,0,3.93-6l2.55-23,2.55-2.55,23-2.55a8,8,0,0,0,6-3.93,103.4,103.4,0,0,0,10.13-24.44,8,8,0,0,0-1.48-7.06Z"/></svg>
-      Ajustes
+    <button class="bn-item" id="bn-more" aria-haspopup="dialog" aria-controls="more-modal">
+      <svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M140,128a12,12,0,1,1-12-12A12,12,0,0,1,140,128Zm56-12a12,12,0,1,0,12,12A12,12,0,0,0,196,116ZM60,116a12,12,0,1,0,12,12A12,12,0,0,0,60,116Z"/></svg>
+      Más
     </button>
   </nav>
 </div>
 
 <!-- ══ MODAL: Registrar tanqueo ═════════════════════════════════════════════ -->
-<div class="dialog-backdrop" id="add-modal" role="dialog" aria-modal="true" aria-labelledby="add-modal-title">
-  <div class="dialog elev-lg" id="add-modal-dialog">
+<dialog class="dialog" id="add-modal" closedby="any" aria-labelledby="add-modal-title">
     <div>
       <h3 class="dialog-title" id="add-modal-title">Registrar tanqueo</h3>
       <div class="dialog-sub">Tres datos y listo.</div>
@@ -728,12 +882,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
         <button type="button" class="btn btn-secondary" id="btn-cancel-add">Cancelar</button>
       </div>
     </form>
-  </div>
-</div>
+</dialog>
 
 <!-- ══ MODAL: Registrar pago (mantenimiento) ═══════════════════════════════ -->
-<div class="dialog-backdrop" id="pago-modal" role="dialog" aria-modal="true" aria-labelledby="pago-modal-title">
-  <div class="dialog elev-lg">
+<dialog class="dialog" id="pago-modal" closedby="any" aria-labelledby="pago-modal-title">
     <h3 class="dialog-title" id="pago-modal-title">Registrar un pago</h3>
     <form id="pago-form" style="display:flex;flex-direction:column;gap:11.2px">
       <div class="field"><label>Tipo</label>
@@ -759,12 +911,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
         <button type="button" class="btn btn-secondary" onclick="closeDialog('pago-modal')">Cancelar</button>
       </div>
     </form>
-  </div>
-</div>
+</dialog>
 
 <!-- ══ MODAL: Registrar viaje ═══════════════════════════════════════════════ -->
-<div class="dialog-backdrop" id="viaje-modal" role="dialog" aria-modal="true" aria-labelledby="viaje-modal-title">
-  <div class="dialog elev-lg">
+<dialog class="dialog" id="viaje-modal" closedby="any" aria-labelledby="viaje-modal-title">
     <h3 class="dialog-title" id="viaje-modal-title">Registrar un viaje</h3>
     <div class="dialog-sub">El combustible se estima con tu consumo promedio.</div>
     <form id="viaje-form" style="display:flex;flex-direction:column;gap:11.2px">
@@ -805,12 +955,10 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
         <button type="button" class="btn btn-secondary" onclick="closeDialog('viaje-modal')">Cancelar</button>
       </div>
     </form>
-  </div>
-</div>
+</dialog>
 
 <!-- ══ MODAL: Editar mantenimiento (SOAT / Tecnomecánica / Seguro / Aceite) ══ -->
-<div class="dialog-backdrop" id="mant-modal" role="dialog" aria-modal="true" aria-labelledby="mant-modal-title">
-  <div class="dialog elev-lg">
+<dialog class="dialog" id="mant-modal" closedby="any" aria-labelledby="mant-modal-title">
     <h3 class="dialog-title" id="mant-modal-title">Editar</h3>
     <form id="mant-form" style="display:flex;flex-direction:column;gap:11.2px">
       <div id="mant-form-fields" style="display:flex;flex-direction:column;gap:11.2px"></div>
@@ -819,8 +967,42 @@ main.main{max-width:1080px;width:100%;margin:0 auto;flex:1;
         <button type="button" class="btn btn-secondary" onclick="closeDialog('mant-modal')">Cancelar</button>
       </div>
     </form>
+</dialog>
+
+<!-- ══ ALERTA DE CONFIRMACIÓN (reemplaza a confirm()) ═════════════════════ -->
+<dialog class="dialog alert" id="confirm-modal" aria-labelledby="confirm-title" aria-describedby="confirm-msg">
+  <h3 class="dialog-title" id="confirm-title">¿Seguro?</h3>
+  <p class="alert-msg" id="confirm-msg"></p>
+  <div class="dialog-actions">
+    <button type="button" class="btn btn-primary" id="confirm-ok">Aceptar</button>
+    <button type="button" class="btn btn-secondary" id="confirm-cancel" autofocus>Cancelar</button>
   </div>
-</div>
+</dialog>
+
+<!-- ══ HOJA "MÁS" (pestañas que no caben en la barra inferior) ══════════════ -->
+<dialog class="dialog" id="more-modal" closedby="any" aria-labelledby="more-modal-title">
+  <h3 class="dialog-title" id="more-modal-title">Más</h3>
+  <div class="sheet-list">
+    <button type="button" class="sheet-item" data-more="precios">
+      <span class="ico"><svg width="17" height="17" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm12,143.6V176a12,12,0,0,1-24,0v-8.1a35.68,35.68,0,0,1-22.1-15.6,12,12,0,0,1,20.4-12.6c2,3.3,6.1,5.3,10.7,5.3h8.6c6,0,10.9-4.1,10.9-9.1s-4.9-9.1-10.9-9.1H121.4c-19.2,0-34.9-14.4-34.9-32.1,0-15.4,11.9-28.3,27.5-31.4V56a12,12,0,0,1,24,0v7.5a35.68,35.68,0,0,1,22.1,15.6,12,12,0,0,1-20.4,12.6c-2-3.3-6.1-5.3-10.7-5.3h-8.6c-6,0-10.9,4.1-10.9,9.1s4.9,9.1,10.9,9.1h12.2c19.2,0,34.9,14.4,34.9,32.1C167.5,151.6,155.6,164.5,140,167.6Z"/></svg></span>
+      Precios del combustible
+      <svg class="chev" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>
+    </button>
+    <button type="button" class="sheet-item" data-more="analisis">
+      <span class="ico"><svg width="17" height="17" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1-8-8V48a8,8,0,0,1,16,0v94.37L90.73,98a8,8,0,0,1,10.07-.38l58.81,44.11L218.73,90a8,8,0,1,1,10.54,12l-64,56a8,8,0,0,1-10.070.38L96.39,114.29,40,163.63V200H224A8,8,0,0,1,232,208Z"/></svg></span>
+      Análisis
+      <svg class="chev" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>
+    </button>
+    <button type="button" class="sheet-item" data-more="ajustes">
+      <span class="ico"><svg width="17" height="17" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,88a40,40,0,1,0,40,40A40,40,0,0,0,128,88Zm0,64a24,24,0,1,1,24-24A24,24,0,0,1,128,152Zm88-27.84,14.5-18.13a8,8,0,0,0,1.48-7.06,103.8,103.8,0,0,0-10.13-24.44,8,8,0,0,0-6-3.93l-23-2.55-2.55-2.55-2.55-23a8,8,0,0,0-3.93-6,103.4,103.4,0,0,0-24.44-10.13,8,8,0,0,0-7.06,1.48L134.16,40.5q-2.16-.06-4.32,0L111.71,26a8,8,0,0,0-7.06-1.48A103.8,103.8,0,0,0,80.21,34.65a8,8,0,0,0-3.93,6l-2.55,23-2.55,2.55-23,2.55a8,8,0,0,0-6,3.93A103.4,103.4,0,0,0,32.05,96.6a8,8,0,0,0,1.48,7.06L48,121.79q-.06,2.21,0,4.42L33.53,144.34a8,8,0,0,0-1.48,7.06,103.8,103.8,0,0,0,10.13,24.44,8,8,0,0,0,6,3.93l23,2.55,2.55,2.55,2.55,23a8,8,0,0,0,3.93,6,103.4,103.4,0,0,0,24.44,10.13,8,8,0,0,0,7.06-1.48l18.13-14.5q2.16.06,4.32,0l18.13,14.5a8,8,0,0,0,7.06,1.48,103.8,103.8,0,0,0,24.44-10.13,8,8,0,0,0,3.93-6l2.55-23,2.55-2.55,23-2.55a8,8,0,0,0,6-3.93,103.4,103.4,0,0,0,10.13-24.44,8,8,0,0,0-1.48-7.06Z"/></svg></span>
+      Ajustes
+      <svg class="chev" width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M181.66,133.66l-80,80a8,8,0,0,1-11.32-11.32L164.69,128,90.34,53.66a8,8,0,0,1,11.32-11.32l80,80A8,8,0,0,1,181.66,133.66Z"/></svg>
+    </button>
+  </div>
+  <button type="button" class="btn btn-secondary btn-block" onclick="closeDialog('more-modal')">Cerrar</button>
+</dialog>
+
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 
 <!-- ══ FIREBASE ══════════════════════════════════════════════════════════════ -->
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
@@ -1160,8 +1342,8 @@ async function loginGoogle() {
 async function doLogout(){ await auth.signOut(); toast('Sesión cerrada'); }
 
 async function deleteAllData(){
-  if(!confirm('¿Eliminar TODOS los registros de tanqueo? Esta acción no se puede deshacer.')) return;
-  if(!confirm('Confirma de nuevo: se borrarán todos tus datos permanentemente.')) return;
+  if(!(await confirmar('Se borrarán todos los registros de tanqueo. Esta acción no se puede deshacer.', {titulo:'¿Eliminar todo?', ok:'Eliminar todo', peligro:true}))) return;
+  if(!(await confirmar('Se borrarán todos tus datos de forma permanente.', {titulo:'Confirma de nuevo', ok:'Sí, borrar', peligro:true}))) return;
   try{
     const batch=db.batch();
     (await recsRef().get()).docs.forEach(d=>batch.delete(d.ref));
@@ -1236,7 +1418,7 @@ function subscribeAll(){
   setSyncStatus('syncing','Sincronizando…');
   [unsubRecs,unsubEst,unsubMant,unsubPagos,unsubViajes].forEach(u=>u&&u());
   let pending = 5;
-  const done = ()=>{ pending--; if(pending<=0){ loading=false; setSyncStatus('ok','Sincronizado'); renderView(); } };
+  const done = ()=>{ pending--; if(pending<=0){ loading=false; setSyncStatus('ok','Sincronizado'); marcarEntrada(); renderView(); } };
 
   unsubRecs = recsRef().orderBy('odometer','asc').onSnapshot(snap=>{
     records = snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -1358,20 +1540,62 @@ async function chooseAccent(id){
    NAVEGACIÓN
 ════════════════════════════════════════════════════════════════ */
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
-function showView(id){
+// Orden de las secciones: decide si la transición va "hacia delante" o "hacia atrás"
+const ORDEN_VISTAS = ['resumen','historial','viajes','precios','mantenimiento','analisis','ajustes'];
+const VISTAS_EN_MAS = ['precios','analisis','ajustes'];
+// Marca la vista como "entrando" el tiempo justo para que corran las animaciones de
+// entrada; así un repintado por datos nuevos de Firestore no vuelve a animar todo.
+let _entrandoTimer;
+function marcarEntrada(){
+  const v = document.getElementById('view-'+activeView);
+  document.querySelectorAll('.view.entering').forEach(x=>x.classList.remove('entering'));
+  if(!v) return;
+  v.classList.add('entering');
+  clearTimeout(_entrandoTimer);
+  _entrandoTimer = setTimeout(()=>v.classList.remove('entering'), 1400);
+}
+function aplicarVista(id){
   activeView=id;
   document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='view-'+id));
   document.querySelectorAll('.gl-tab').forEach(b=>{
     const on=b.dataset.view===id;
     b.classList.toggle('active',on); on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
   });
-  document.querySelectorAll('.bn-item').forEach(b=>{
+  document.querySelectorAll('.bn-item[data-view]').forEach(b=>{
     const on=b.dataset.view===id;
     on?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current');
   });
-  window.scrollTo({top:0,behavior:'instant' in window?'instant':'auto'});
+  // "Más" se resalta cuando la sección activa vive dentro de su hoja
+  document.getElementById('bn-more')?.classList.toggle('on', VISTAS_EN_MAS.includes(id));
+  document.querySelectorAll('.sheet-item[data-more]').forEach(b=>{
+    b.dataset.more===id ? b.setAttribute('aria-current','page') : b.removeAttribute('aria-current');
+  });
+  window.scrollTo({top:0,behavior:'instant'});
+  marcarEntrada();
   renderView();
 }
+function showView(id){
+  const antes = ORDEN_VISTAS.indexOf(activeView), despues = ORDEN_VISTAS.indexOf(id);
+  // View Transitions (guía "directional-navigation-transitions"): la sección nueva entra
+  // desde el lado hacia el que se navega. Sin soporte, o al recargar la misma, cambia al instante.
+  if(!document.startViewTransition || id===activeView || document.hidden ||
+     matchMedia('(prefers-reduced-motion: reduce)').matches){
+    aplicarVista(id); return;
+  }
+  const dir = despues > antes ? 'forward' : 'backward';
+  if(window.ViewTransition && 'types' in ViewTransition.prototype){
+    document.startViewTransition({ update: ()=>aplicarVista(id), types: [dir] });
+  } else {
+    // Safari 18.0–18.1: View Transitions sin "types" → fundido simple
+    document.startViewTransition(()=>aplicarVista(id));
+  }
+}
+// Hoja "Más": Precios, Análisis y Ajustes en móvil
+document.getElementById('bn-more').addEventListener('click', ()=>openDialog('more-modal'));
+document.querySelectorAll('.sheet-item[data-more]').forEach(b=>b.addEventListener('click', ()=>{
+  closeDialog('more-modal');
+  showView(b.dataset.more);
+}));
 function renderView(){
   if(loading){ renderSkeletons(); return; }
   if(activeView==='resumen') renderResumen();
@@ -1497,11 +1721,11 @@ function renderResumen(){
 
     ${meta>0 ? `<div class="card elev-sm" style="padding:16.8px 22.4px;gap:11.2px">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
-        <span style="font-size:13px">Meta del mes · <span style="color:var(--color-text-dim)">${fmt.money(meta)}</span></span>
-        <span style="font-size:13px;color:var(--color-accent-300)">Vas en el ${pctMeta}% · quedan ${fmt.money(restante)}</span>
+        <span style="font-size:0.8125rem">Meta del mes · <span style="color:var(--color-text-dim)">${fmt.money(meta)}</span></span>
+        <span style="font-size:0.8125rem;color:var(--color-accent-300)">Vas en el ${pctMeta}% · quedan ${fmt.money(restante)}</span>
       </div>
       <div class="progress-track"><div class="progress-fill" style="width:${pctMeta}%"></div></div>
-      <div style="font-size:11px;color:var(--color-text-dimmer)">${proyeccion>meta?`Si sigues así cerrarás el mes en ${fmt.money(proyeccion)} — ${fmt.money(proyeccion-meta)} sobre la meta.`:`Si sigues así cerrarás el mes en ${fmt.money(proyeccion)}, dentro de la meta.`}</div>
+      <div style="font-size:0.6875rem;color:var(--color-text-dimmer)">${proyeccion>meta?`Si sigues así cerrarás el mes en ${fmt.money(proyeccion)} — ${fmt.money(proyeccion-meta)} sobre la meta.`:`Si sigues así cerrarás el mes en ${fmt.money(proyeccion)}, dentro de la meta.`}</div>
     </div>` : ''}
 
     ${reminder && reminder.diasParaTanquear!==null && reminder.diasParaTanquear<=7 ? `
@@ -1515,7 +1739,7 @@ function renderResumen(){
     ${mantenimiento.length ? `<div class="card elev-sm" style="padding:16.8px 22.4px;gap:11.2px">
       <div style="display:flex;justify-content:space-between;align-items:center"><h5>Papeles y mantenimiento</h5><button class="btn btn-ghost" onclick="showView('mantenimiento')">Ver todo</button></div>
       <div class="grid-auto-235">${paperCells.join('')}</div>
-      ${proximo?`<div style="font-size:11px;color:var(--color-text-dimmer)">Lo más próximo es <b style="color:var(--color-text-dim)">${mantLabel(proximo.tipo)}</b>: ${mantPlazoTexto(proximo)}.</div>`:''}
+      ${proximo?`<div style="font-size:0.6875rem;color:var(--color-text-dimmer)">Lo más próximo es <b style="color:var(--color-text-dim)">${mantLabel(proximo.tipo)}</b>: ${mantPlazoTexto(proximo)}.</div>`:''}
     </div>` : mantResumenCard()}
 
     <div class="grid-auto-320">
@@ -1528,11 +1752,11 @@ function renderResumen(){
         </div>`).join('')}
       </div>
       ${cmp && cmp.rows.length>=1 ? `<div class="card elev-sm" style="padding:16.8px 22.4px;gap:11.2px">
-        <h5>Dónde te rinde más</h5><div style="font-size:13px;color:var(--color-text-dim)">Promedio por estación, con tus propios tanqueos.</div>
+        <h5>Dónde te rinde más</h5><div style="font-size:0.8125rem;color:var(--color-text-dim)">Promedio por estación, con tus propios tanqueos.</div>
         <div class="tbl-wrap"><table class="table"><thead><tr><th>Estación</th><th class="num">Precio/${volUnitLabel()}</th><th class="num">Rinde</th></tr></thead><tbody>
           ${cmp.rows.map((r,i)=>`<tr><td>${r.nombre}${i===0?' <span class="tag tag-accent">mejor</span>':''}</td><td class="num">${fmt.money(r.precioProm)}</td><td class="num">${fmt.n(effToDisplay(r.kmL))} ${effUnitLabel()}</td></tr>`).join('')}
         </tbody></table></div>
-        ${cmp.conclusion?`<div style="font-size:12px;color:var(--color-text-dimmer)">${cmp.conclusion}</div>`:''}
+        ${cmp.conclusion?`<div style="font-size:0.75rem;color:var(--color-text-dimmer)">${cmp.conclusion}</div>`:''}
       </div>` : ''}
     </div>
   `;
@@ -1589,7 +1813,7 @@ function renderHistorial(){
         <tbody>${rev.map(r=>{
           const v = veredicto(r, avgKmL, maxKmL);
           return `<tr>
-            <td class="stack-title">${fmt.date(r.date)}${r.estacionNombre?`<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${r.estacionNombre}</div>`:''}</td>
+            <td class="stack-title">${fmt.date(r.date)}${r.estacionNombre?`<div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${r.estacionNombre}</div>`:''}</td>
             <td class="num" data-label="Odómetro">${fmt.int(distToDisplay(r.odometer))}</td>
             <td class="num" data-label="Recorrido">${r.kmDriven?fmt.int(distToDisplay(r.kmDriven))+' '+distUnitLabel():'—'}</td>
             <td class="num" data-label="${volUnitLabel()}">${fmtVol(volToDisplay(r.liters))} ${volUnitLabel()}</td>
@@ -1619,7 +1843,7 @@ function veredicto(r, avgKmL, maxKmL){
 }
 
 async function confirmDel(id){
-  if(!confirm('¿Eliminar este registro?')) return;
+  if(!(await confirmar('El tanqueo se quitará del historial y de los cálculos.', {titulo:'¿Eliminar este tanqueo?', ok:'Eliminar', peligro:true}))) return;
   try{ await deleteRecord(id); toast('Registro eliminado'); }
   catch{ toast('Error al eliminar','err'); }
 }
@@ -1704,7 +1928,7 @@ function mantMiniCell(m){
 function mantResumenCard(){
   return `<div class="card elev-sm" style="padding:16.8px 22.4px;gap:8px">
     <h5>Papeles y mantenimiento</h5>
-    <div style="font-size:13px;color:var(--color-text-dimmer)">Aún no has configurado SOAT, tecnomecánica, seguro o cambio de aceite.</div>
+    <div style="font-size:0.8125rem;color:var(--color-text-dimmer)">Aún no has configurado SOAT, tecnomecánica, seguro o cambio de aceite.</div>
     <button class="btn btn-secondary btn-block" onclick="showView('mantenimiento')">Configurar</button>
   </div>`;
 }
@@ -1778,7 +2002,7 @@ function renderMantenimiento(){
 
     <div class="card elev-sm" style="padding:22.4px;gap:11.2px">
       <h5>Lo que cuesta tener el carro</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)">Combustible más papeles y mantenimiento, repartidos por mes.</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">Combustible más papeles y mantenimiento, repartidos por mes.</div>
       <div class="stackbar" role="img" aria-label="Combustible ${pctComb}%, papeles ${pctPapeles}%, mantenimiento ${pctMant}%">
         <div class="seg1" style="flex:${pctComb}"></div>
         <div class="seg2" style="flex:${pctPapeles}"></div>
@@ -1790,22 +2014,22 @@ function renderMantenimiento(){
         <span><span class="sw" style="background:var(--color-neutral-800)"></span>Mantenimiento ${pctMant}%</span>
       </div>
       <div class="grid-auto-180">
-        <div class="stat-cell sm" style="padding:0"><div class="lbl">Combustible / mes</div><div class="val" style="font-size:20px">${fmt.money(combMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl">Papeles y seguro / mes</div><div class="val" style="font-size:20px">${fmt.money(papelesMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl">Consumibles / mes</div><div class="val" style="font-size:20px">${fmt.money(consumiblesMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl">Reparaciones / mes</div><div class="val" style="font-size:20px">${fmt.money(reparacionesMensual)}</div></div>
-        <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Total real / mes</div><div class="val" style="font-size:20px">${fmt.money(costoRealMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Combustible / mes</div><div class="val" style="font-size:1.25rem">${fmt.money(combMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Papeles y seguro / mes</div><div class="val" style="font-size:1.25rem">${fmt.money(papelesMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Consumibles / mes</div><div class="val" style="font-size:1.25rem">${fmt.money(consumiblesMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl">Reparaciones / mes</div><div class="val" style="font-size:1.25rem">${fmt.money(reparacionesMensual)}</div></div>
+        <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Total real / mes</div><div class="val" style="font-size:1.25rem">${fmt.money(costoRealMensual)}</div></div>
       </div>
       <div class="hr"></div>
       <div class="grid-auto-180">
         <div class="stat-cell sm" style="padding:0"><div class="lbl" style="color:var(--color-accent-300)">Cada ${distUnitLabel()} que manejas</div>
-          <div class="val" style="font-size:20px">${costoPorKmUso?fmt.money(costPerDistToDisplay(costoPorKmUso)):'—'}</div>
+          <div class="val" style="font-size:1.25rem">${costoPorKmUso?fmt.money(costPerDistToDisplay(costoPorKmUso)):'—'}</div>
           <div class="ctx">combustible + consumibles</div></div>
         <div class="stat-cell sm" style="padding:0"><div class="lbl">Costo total / ${distUnitLabel()}</div>
-          <div class="val" style="font-size:20px">${costoRealPorKm?fmt.money(costPerDistToDisplay(costoRealPorKm)):'—'}</div>
+          <div class="val" style="font-size:1.25rem">${costoRealPorKm?fmt.money(costPerDistToDisplay(costoRealPorKm)):'—'}</div>
           <div class="ctx">repartiendo también papeles y reparaciones</div></div>
       </div>
-      <div style="font-size:11px;color:var(--color-text-dim);text-wrap:pretty">Solo los <b>consumibles</b> (aceite, filtros, llantas, frenos) encarecen el kilómetro, porque se gastan con el uso${consumiblesEsReal?'':' — mientras no registres ninguno se usa el estimado del aceite por intervalo'}. Los papeles van por fecha y las reparaciones son hechos puntuales: cuentan en el total, no en el costo por ${distUnitLabel()}.</div>
+      <div style="font-size:0.6875rem;color:var(--color-text-dim);text-wrap:pretty">Solo los <b>consumibles</b> (aceite, filtros, llantas, frenos) encarecen el kilómetro, porque se gastan con el uso${consumiblesEsReal?'':' — mientras no registres ninguno se usa el estimado del aceite por intervalo'}. Los papeles van por fecha y las reparaciones son hechos puntuales: cuentan en el total, no en el costo por ${distUnitLabel()}.</div>
     </div>
 
     ${tablaPapeles()}
@@ -1823,12 +2047,12 @@ function tablaPapeles(){
   return `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
     <div style="padding:0 22.4px 8.4px;display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
       <h5 style="margin:0">Renovaciones de papeles y seguros</h5>
-      <span style="font-size:11px;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total':''}</span>
+      <span style="font-size:0.6875rem;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total':''}</span>
     </div>
     <div class="tbl-wrap"><table class="table table-stack" style="min-width:560px">
       <thead><tr><th>Concepto</th><th>Detalle</th><th class="num">Valor</th><th class="acts"></th></tr></thead>
       <tbody>${filas.length ? filas.map(p=>`<tr>
-        <td class="stack-title">${p.concepto}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(p.fecha)}</div></td>
+        <td class="stack-title">${p.concepto}<div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${fmt.date(p.fecha)}</div></td>
         <td data-label="Detalle" style="color:var(--color-text-dim)">${p.detalle||'—'}</td>
         <td class="num" data-label="Valor">${fmt.money(p.valor)}</td>
         <td class="acts"><span class="acts-wrap"><button class="btn-icon" onclick="deletePago('${p.id}')" title="Borrar" aria-label="Borrar pago">${ICONO_BORRAR}</button></span></td>
@@ -1846,14 +2070,14 @@ function tablaMantenimientos(){
   return `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
     <div style="padding:0 22.4px 8.4px;display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
       <h5 style="margin:0">Mantenimientos realizados</h5>
-      <span style="font-size:11px;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total · '+fmt.money(totalCons)+' en consumibles':''}</span>
+      <span style="font-size:0.6875rem;color:var(--color-text-dimmer);margin-left:auto">${filas.length?fmt.money(total)+' en total · '+fmt.money(totalCons)+' en consumibles':''}</span>
     </div>
     <div class="tbl-wrap"><table class="table table-stack" style="min-width:620px">
       <thead><tr><th>Concepto</th><th>Tipo</th><th class="num">Kilometraje</th><th>Detalle</th><th class="num">Valor</th><th class="acts"></th></tr></thead>
       <tbody>${filas.length ? filas.map(p=>{
         const cons = esConsumible(p);
         return `<tr>
-        <td class="stack-title">${p.concepto}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(p.fecha)}</div></td>
+        <td class="stack-title">${p.concepto}<div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${fmt.date(p.fecha)}</div></td>
         <td data-label="Tipo"><span class="tag ${cons?'tag-accent':'tag-neutral'}">${cons?'consumible':'reparación'}</span></td>
         <td class="num" data-label="Kilometraje">${p.km?fmt.int(distToDisplay(p.km))+' '+distUnitLabel():'—'}</td>
         <td data-label="Detalle" style="color:var(--color-text-dim)">${p.detalle||'—'}</td>
@@ -1861,7 +2085,7 @@ function tablaMantenimientos(){
         <td class="acts"><span class="acts-wrap"><button class="btn-icon" onclick="deletePago('${p.id}')" title="Borrar" aria-label="Borrar mantenimiento">${ICONO_BORRAR}</button></span></td>
       </tr>`;}).join('') : `<tr><td colspan="6" style="text-align:center;color:var(--color-text-dimmer)">Sin mantenimientos registrados — usa "Registrar mantenimiento"</td></tr>`}</tbody>
     </table></div>
-    ${filas.length?`<div style="padding:11.2px 22.4px 5.6px;font-size:11px;color:var(--color-text-dim)">Solo los marcados como <b>consumible</b> entran en el costo por ${distUnitLabel()}.</div>`:''}
+    ${filas.length?`<div style="padding:11.2px 22.4px 5.6px;font-size:0.6875rem;color:var(--color-text-dim)">Solo los marcados como <b>consumible</b> entran en el costo por ${distUnitLabel()}.</div>`:''}
   </div>`;
 }
 
@@ -1990,12 +2214,12 @@ document.getElementById('mant-form').addEventListener('submit', async e=>{
 });
 
 async function deleteMant(tipo){
-  if(!confirm(`¿Borrar los datos de ${mantLabel(tipo)}? Los pagos registrados no se borran.`)) return;
+  if(!(await confirmar('Los pagos registrados no se borran.', {titulo:`¿Borrar los datos de ${mantLabel(tipo)}?`, ok:'Borrar', peligro:true}))) return;
   try{ await mantRef().doc(tipo).delete(); toast('Datos borrados'); }
   catch{ toast('Error al borrar','err'); }
 }
 async function deletePago(id){
-  if(!confirm('¿Borrar este pago del histórico?')) return;
+  if(!(await confirmar('El pago dejará de contar en tus costos.', {titulo:'¿Borrar este pago?', ok:'Borrar', peligro:true}))) return;
   try{ await pagosRef().doc(id).delete(); toast('Pago borrado'); }
   catch{ toast('Error al borrar','err'); }
 }
@@ -2100,7 +2324,7 @@ function renderViajes(){
     <div class="card elev-sm" style="padding:16.8px 22.4px;gap:11.2px">
       <div style="display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
         <h5 style="margin:0">★ Viajes favoritos</h5>
-        <span style="font-size:11px;color:var(--color-text-dimmer)">Toca uno para registrarlo con la fecha de hoy</span>
+        <span style="font-size:0.6875rem;color:var(--color-text-dimmer)">Toca uno para registrarlo con la fecha de hoy</span>
       </div>
       <div class="fav-list">${favs.map(f=>{
         const c = viajeCuentas(f);
@@ -2143,7 +2367,7 @@ function renderViajes(){
   const resumenCard = `
     <div class="card elev-sm hero-card">
       <div class="card-kicker">Lo que cubre la empresa este mes</div>
-      <div class="hero-num"><span class="hero-big" style="font-size:52px">${pctCubierto}%</span><span class="hero-unit">de tu combustible</span></div>
+      <div class="hero-num"><span class="hero-big" style="font-size:3.25rem">${pctCubierto}%</span><span class="hero-unit">de tu combustible</span></div>
       <p class="hero-copy">${delMes.length
         ? `Con ${fmt.money(pagoMes)} de ${delMes.length} viaje${delMes.length!==1?'s':''} en ${mesNombre(mesActual)}${litrosCubiertos?` te alcanza para <b>${fmtVolEst(litrosCubiertos)} ${volUnitLabel()}</b>`:''}.
            Tu combustible del mes ronda ${fmt.money(combMensual)}, así que <span class="hl">${debesPagar>0?`pones ${fmt.money(debesPagar)} de tu bolsillo`:'queda cubierto completo'}</span>.`
@@ -2173,17 +2397,17 @@ function renderViajes(){
     return `<div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
       <div style="padding:0 22.4px 8.4px;display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap">
         <h5 style="margin:0">${k==='sin-fecha'?'Sin fecha':mesNombre(k)}</h5>
-        <span style="font-size:11px;color:${tBal<0?'var(--danger)':'var(--color-text-dimmer)'};margin-left:auto">
+        <span style="font-size:0.6875rem;color:${tBal<0?'var(--danger)':'var(--color-text-dimmer)'};margin-left:auto">
           ${fmt.money(tPago)} recibidos · ${fmt.money(tCosto)} de costo · ${tBal>=0?'+':'−'}${fmt.money(Math.abs(tBal))}</span>
       </div>
       <div class="tbl-wrap"><table class="table table-stack" style="min-width:680px">
         <thead><tr><th>Ruta</th><th class="num">Distancia</th><th class="num">Combustible</th><th class="num">Peajes</th><th class="num">Empresa</th><th class="num">Balance</th><th class="acts"></th></tr></thead>
         <tbody>${lista.map(({v,c})=>`<tr>
           <td class="stack-title">${v.ruta}${v.idaYVuelta?' <span class="tag tag-neutral">ida y vuelta</span>':''}
-            <div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.date(v.fechaInicio)}${v.fechaFin?' – '+fmt.dateShort(v.fechaFin):''}${v.notas?' · '+v.notas:''}</div></td>
+            <div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${fmt.date(v.fechaInicio)}${v.fechaFin?' – '+fmt.dateShort(v.fechaFin):''}${v.notas?' · '+v.notas:''}</div></td>
           <td class="num" data-label="Distancia">${fmt.int(distToDisplay(c.km))} ${distUnitLabel()}</td>
-          <td class="num" data-label="Combustible">${c.costoComb!=null?fmt.money(c.costoComb):'—'}<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${c.litros!=null?fmtVolEst(c.litros)+' '+volUnitLabel():''}</div></td>
-          <td class="num" data-label="Peajes">${c.peajes?fmt.money(c.peajes):'—'}${c.peajesDobles?`<div class="ku" style="color:var(--color-text-dimmer);font-size:11px">${fmt.money(c.peajesBase)} × 2</div>`:''}</td>
+          <td class="num" data-label="Combustible">${c.costoComb!=null?fmt.money(c.costoComb):'—'}<div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${c.litros!=null?fmtVolEst(c.litros)+' '+volUnitLabel():''}</div></td>
+          <td class="num" data-label="Peajes">${c.peajes?fmt.money(c.peajes):'—'}${c.peajesDobles?`<div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">${fmt.money(c.peajesBase)} × 2</div>`:''}</td>
           <td class="num" data-label="Empresa">${c.pagoEmpresa?fmt.money(c.pagoEmpresa):'—'}</td>
           <td class="num" data-label="Balance" style="font-weight:600;color:${c.balance==null?'inherit':(c.balance<0?'var(--danger)':'var(--color-accent-300)')}">
             ${c.balance==null?'—':(c.balance>=0?'+':'−')+fmt.money(Math.abs(c.balance))}</td>
@@ -2199,7 +2423,7 @@ function renderViajes(){
   }).join('');
 
   el.innerHTML = hdr + favCard + resumenCard + cifras + tablas +
-    `<div style="font-size:11px;color:var(--color-text-dim);text-wrap:pretty">El combustible de cada viaje se estima con tu consumo promedio (${statAvgKmL()?fmt.n(effToDisplay(statAvgKmL()))+' '+effUnitLabel():'sin datos aún'}) y el precio de tu último tanqueo${precioL?' ('+fmt.money(cfg.volUnit==='gal'?precioL*L_PER_GAL:precioL)+' por '+volUnitLabel()+')':''}. No es un gasto real registrado: es la estimación de lo que ese recorrido te consume.</div>`;
+    `<div style="font-size:0.6875rem;color:var(--color-text-dim);text-wrap:pretty">El combustible de cada viaje se estima con tu consumo promedio (${statAvgKmL()?fmt.n(effToDisplay(statAvgKmL()))+' '+effUnitLabel():'sin datos aún'}) y el precio de tu último tanqueo${precioL?' ('+fmt.money(cfg.volUnit==='gal'?precioL*L_PER_GAL:precioL)+' por '+volUnitLabel()+')':''}. No es un gasto real registrado: es la estimación de lo que ese recorrido te consume.</div>`;
 }
 
 function renderPrecios(){
@@ -2267,7 +2491,7 @@ function renderPrecios(){
     <div class="grid-auto-330">
       <div class="card elev-sm hero-card">
         <div class="card-kicker">Último precio pagado</div>
-        <div class="hero-num"><span class="hero-big" style="font-size:44px">${fmt.money(precioActual)}</span><span class="hero-unit">por ${unidad}</span></div>
+        <div class="hero-num"><span class="hero-big" style="font-size:2.75rem">${fmt.money(precioActual)}</span><span class="hero-unit">por ${unidad}</span></div>
         <p class="hero-copy">${fmt.date(ultimo.date)}${ultimo.estacionNombre?' · '+ultimo.estacionNombre:''}.
           ${Math.abs(deltaPct)<1 ? 'Está en línea con tu promedio.' :
             `<span class="hl">${deltaPct>0?'Un '+fmt.n(deltaPct,0)+'% por encima':'Un '+fmt.n(Math.abs(deltaPct),0)+'% por debajo'}</span> de tu promedio de ${fmt.money(promedio)}.`}</p>
@@ -2286,20 +2510,20 @@ function renderPrecios(){
     <div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
       <div style="padding:0 22.4px 8.4px">
         <h5 style="margin:0">Precio por estación</h5>
-        <div style="font-size:13px;color:var(--color-text-dim);margin-top:2.8px">Ordenadas de la más barata a la más cara, con tus propios tanqueos.</div>
+        <div style="font-size:0.8125rem;color:var(--color-text-dim);margin-top:2.8px">Ordenadas de la más barata a la más cara, con tus propios tanqueos.</div>
       </div>
       <div class="tbl-wrap"><table class="table table-stack" style="min-width:620px">
         <thead><tr><th>Estación</th><th class="num">Último</th><th class="num">Promedio</th><th class="num">Rinde</th><th class="num">Tanqueos</th></tr></thead>
         <tbody>${filasEst.map((e,i)=>`<tr>
           <td class="stack-title">${e.nombre} ${i===0&&filasEst.length>1?'<span class="tag tag-accent">más barata</span>':''}
-            <div class="ku" style="color:var(--color-text-dimmer);font-size:11px">último: ${e.ultimaFecha?fmt.dateShort(e.ultimaFecha):'—'}</div></td>
+            <div class="ku" style="color:var(--color-text-dimmer);font-size:0.6875rem">último: ${e.ultimaFecha?fmt.dateShort(e.ultimaFecha):'—'}</div></td>
           <td class="num" data-label="Último">${fmt.money(e.ultimoPrecio)}</td>
           <td class="num" data-label="Promedio">${fmt.money(e.prom)}</td>
           <td class="num" data-label="Rinde">${e.kmL?fmt.n(effToDisplay(e.kmL))+' '+effUnitLabel():'—'}</td>
           <td class="num" data-label="Tanqueos">${e.n}</td>
         </tr>`).join('')}</tbody>
       </table></div>
-      ${conclusion?`<div style="padding:11.2px 22.4px 5.6px;font-size:12px;color:var(--color-text-dim);text-wrap:pretty">${conclusion}</div>`:''}
+      ${conclusion?`<div style="padding:11.2px 22.4px 5.6px;font-size:0.75rem;color:var(--color-text-dim);text-wrap:pretty">${conclusion}</div>`:''}
     </div>
 
     <div class="card elev-sm tbl-card" style="padding:16.8px 0 5.6px;gap:0;overflow-x:auto">
@@ -2340,14 +2564,14 @@ function renderAnalisis(){
   el.innerHTML = `
     <div class="card elev-sm" style="padding:22.4px;gap:16.8px">
       <h5>Rendimiento tanqueo a tanqueo</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)">${trendUp?'Tus últimos tanqueos están por encima del promedio: la tendencia va a favor.':'Tus últimos tanqueos están por debajo del promedio: vale la pena revisar hábitos de manejo.'}</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">${trendUp?'Tus últimos tanqueos están por encima del promedio: la tendencia va a favor.':'Tus últimos tanqueos están por debajo del promedio: vale la pena revisar hábitos de manejo.'}</div>
       ${lineChart}
       <div class="spark-foot" style="flex-wrap:wrap;gap:6px">${last10e.map(r=>`<span>${fmt.dateShort(r.date)} · ${fmt.n(effToDisplay(r.kmL))}</span>`).join('')}</div>
     </div>
 
     <div class="card elev-sm" style="padding:22.4px;gap:16.8px">
       <h5>Lo que pagaste en cada tanqueo</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)">Compara el gasto de tus últimos tanqueos.</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">Compara el gasto de tus últimos tanqueos.</div>
       ${barChart}
     </div>
 
@@ -2412,7 +2636,7 @@ function renderAjustes(){
             : `<input class="input" type="text" inputmode="numeric" id="cfg-daily" value="${cfg.dailyKm}"/>`}
         </div>
       </div>
-      <div style="font-size:11px;color:var(--color-text-dim)">${records.length>=2
+      <div style="font-size:0.6875rem;color:var(--color-text-dim)">${records.length>=2
         ? 'Calculado automáticamente: km totales recorridos ÷ días entre tu primer y último tanqueo.'
         : 'Valor manual — se reemplaza por un promedio real en cuanto tengas al menos 2 tanqueos.'}</div>
       <div class="field"><label>Distancia</label>
@@ -2447,7 +2671,7 @@ function renderAjustes(){
       <button class="btn btn-primary btn-block" onclick="saveMetasCfg()">Guardar</button>
       <div class="hr"></div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <div><div style="font-size:14px">${currentUser?currentUser.email||currentUser.displayName:'—'}</div><div style="font-size:12px;color:var(--color-text-dimmer)">Sincronizado</div></div>
+        <div><div style="font-size:0.875rem">${currentUser?currentUser.email||currentUser.displayName:'—'}</div><div style="font-size:0.75rem;color:var(--color-text-dimmer)">Sincronizado</div></div>
         <button class="btn btn-secondary" onclick="doLogout()">Cerrar sesión</button>
       </div>
       <button class="btn btn-secondary btn-block" onclick="exportCSV()">Exportar todos mis datos (CSV)</button>
@@ -2456,28 +2680,28 @@ function renderAjustes(){
 
     <div class="card elev-sm" style="padding:22.4px;gap:16.8px">
       <h5>Color de acento</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)">Cambia el color de las cifras, líneas y botones. El logo no cambia.</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">Cambia el color de las cifras, líneas y botones. El logo no cambia.</div>
       <div class="accent-swatches">
         ${Object.entries(ACCENTS).map(([id,a])=>`<button class="accent-btn" style="${cfg.accent===id?'box-shadow:inset 0 0 0 1px '+a.hex:''}" onclick="chooseAccent('${id}')">
           <span class="dot" style="background:${a.hex}"></span><span>${a.nombre}</span></button>`).join('')}
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         <img src="gasolog-icon.png" width="40" height="40" style="border-radius:9px" alt="GasoLog"/>
-        <span style="font-size:12px;color:var(--color-text-dimmer)">El logo de GasoLog se conserva tal cual en la app, el ícono y la pantalla de inicio.</span>
+        <span style="font-size:0.75rem;color:var(--color-text-dimmer)">El logo de GasoLog se conserva tal cual en la app, el ícono y la pantalla de inicio.</span>
       </div>
     </div>
 
     <div class="card elev-sm" style="padding:22.4px;gap:11.2px">
       <h5>Instalar la app</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)" id="pwa-install-copy">Comprobando…</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)" id="pwa-install-copy">Comprobando…</div>
       <button class="btn btn-primary btn-block" id="btn-install-pwa" style="display:none" onclick="installPwa()">Instalar GasoLog</button>
     </div>
 
     <div class="card elev-sm" style="padding:22.4px;gap:11.2px">
       <h5>Mis estaciones</h5>
-      <div style="font-size:13px;color:var(--color-text-dim)">Aparecen como atajos al registrar un tanqueo.</div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">Aparecen como atajos al registrar un tanqueo.</div>
       <div style="display:flex;flex-direction:column;gap:5.6px">
-        ${estaciones.length ? estaciones.map(e=>`<div class="station-row"><span class="nm">${e.nombre}</span><span class="ct">${e.usos||0} tanqueo${e.usos===1?'':'s'}</span><button class="btn btn-ghost" onclick="removeEstacion('${e.id}','${escAttr(e.nombre)}',${e.usos||0})">Quitar</button></div>`).join('') : `<div style="font-size:13px;color:var(--color-text-dimmer)">Aún no tienes estaciones.</div>`}
+        ${estaciones.length ? estaciones.map(e=>`<div class="station-row"><span class="nm">${e.nombre}</span><span class="ct">${e.usos||0} tanqueo${e.usos===1?'':'s'}</span><button class="btn btn-ghost" onclick="removeEstacion('${e.id}','${escAttr(e.nombre)}',${e.usos||0})">Quitar</button></div>`).join('') : `<div style="font-size:0.8125rem;color:var(--color-text-dimmer)">Aún no tienes estaciones.</div>`}
       </div>
       <form class="station-form" id="station-form">
         <div class="field"><label>Nueva estación</label><input class="input" id="new-station" placeholder="Ej: Texaco Suba" maxlength="40"/></div>
@@ -2582,8 +2806,8 @@ async function addEstacion(){
   catch{ toast('Error al agregar estación','err'); }
 }
 async function removeEstacion(id, nombre, usos){
-  if(usos>0 && !confirm(`"${nombre}" tiene ${usos} tanqueo(s) asociados. ¿Quitarla igualmente? El historial no se borra.`)) return;
-  if(usos===0 && !confirm(`¿Quitar "${nombre}"?`)) return;
+  if(usos>0 && !(await confirmar(`Tiene ${usos} tanqueo(s) asociados. El historial no se borra.`, {titulo:`¿Quitar "${nombre}"?`, ok:'Quitar', peligro:true}))) return;
+  if(usos===0 && !(await confirmar('La estación dejará de aparecer al registrar un tanqueo.', {titulo:`¿Quitar "${nombre}"?`, ok:'Quitar', peligro:true}))) return;
   try{ await estRef().doc(id).delete(); toast('Estación eliminada'); }
   catch{ toast('Error al eliminar','err'); }
 }
@@ -2607,10 +2831,8 @@ function estacionesComparativa(){
    MODAL: Registrar tanqueo
 ════════════════════════════════════════════════════════════════ */
 const addModal = document.getElementById('add-modal');
-const addDialog = document.getElementById('add-modal-dialog');
 document.getElementById('btn-open-add').addEventListener('click', e=>openAddModal(e.currentTarget));
-document.getElementById('btn-cancel-add').addEventListener('click', ()=>{ editingRecordId=null; closeDialog('add-modal'); });
-addModal.addEventListener('click', e=>{ if(e.target===addModal){ editingRecordId=null; closeDialog('add-modal'); } });
+document.getElementById('btn-cancel-add').addEventListener('click', ()=>closeDialog('add-modal'));
 
 // rec = registro existente -> abre en modo edición; sin rec -> alta nueva
 function openAddModal(opener, rec){
@@ -2748,7 +2970,7 @@ document.getElementById('add-form').addEventListener('submit', async e=>{
   if(!editingRecordId){
     if(odo<=maxOdo){ toast('El odómetro debe ser mayor al último registrado','err'); return; }
     if(otros.length && (odo-maxOdo) > distFromDisplay(5000)){
-      if(!confirm('El salto de odómetro parece muy grande. ¿Confirmas que es correcto?')) return;
+      if(!(await confirmar('El salto de odómetro parece muy grande. ¿Es correcto?', {titulo:'Revisa el odómetro', ok:'Sí, es correcto'}))) return;
     }
   }
 
@@ -2849,7 +3071,7 @@ async function guardarViajeComoFavorito(id){
 }
 async function quitarFavorito(id){
   const f = favoritos().find(x=>x.id===id);
-  if(!f || !confirm(`¿Quitar "${f.ruta}" de favoritos?`)) return;
+  if(!f || !(await confirmar('Podrás volver a guardarla cuando registres el viaje.', {titulo:`¿Quitar "${f.ruta}" de favoritos?`, ok:'Quitar', peligro:true}))) return;
   cfg.viajesFavoritos = favoritos().filter(x=>x.id!==id);
   await persistCfg();
   toast('Favorito quitado');
@@ -2966,9 +3188,6 @@ document.getElementById('v-ida-vuelta').addEventListener('change', e=>{
   syncPeajesUI(); updateViajePreview();
 });
 document.getElementById('v-dup-peajes').addEventListener('change', ()=>{ syncPeajesUI(); updateViajePreview(); });
-document.getElementById('viaje-modal').addEventListener('click', e=>{
-  if(e.target.id==='viaje-modal'){ editingViajeId=null; closeDialog('viaje-modal'); }
-});
 
 document.getElementById('viaje-form').addEventListener('submit', async e=>{
   e.preventDefault();
@@ -3002,53 +3221,143 @@ document.getElementById('viaje-form').addEventListener('submit', async e=>{
   }catch{ toast('Error al guardar','err'); }
 });
 async function deleteViaje(id){
-  if(!confirm('¿Eliminar este viaje?')) return;
+  if(!(await confirmar('El viaje se quitará de la lista y de los totales del mes.', {titulo:'¿Eliminar este viaje?', ok:'Eliminar', peligro:true}))) return;
   try{ await viajesRef().doc(id).delete(); toast('Viaje eliminado'); }catch{ toast('Error al eliminar','err'); }
 }
 
 /* ════════════════════════════════════════════════════════════════
-   DIÁLOGOS — accesibilidad (Escape, focus trap, retorno de foco)
+   DIÁLOGOS — <dialog> nativo (guía "dialog" de Modern Web Guidance)
+   showModal() ya da: capa superior, foco atrapado, Esc, fondo inerte y retorno del
+   foco al cerrar. Lo que queda aquí es solo lo que el navegador no hace solo:
+   · cierre animado donde no se puede animar display/overlay (Safari, Firefox)
+   · cerrar tocando fuera donde no existe closedby="any" (Safari)
+   · arrastrar la hoja hacia abajo para cerrarla (móvil, como en iOS)
+   · limpiar el estado de edición al cerrar
 ════════════════════════════════════════════════════════════════ */
-let dialogReturnFocus = {};
-// En iOS el fondo sigue haciendo scroll detrás del modal, así que se congela la posición
-let _scrollLockY = 0;
-function lockScroll(){
-  _scrollLockY = window.scrollY;
-  document.body.style.position='fixed';
-  document.body.style.top = `-${_scrollLockY}px`;
-  document.body.style.width='100%';
+// Al cerrar sin guardar, el formulario deja de estar "editando" ese registro
+const alCerrarDialogo = {
+  'add-modal':   ()=>{ editingRecordId = null; },
+  'viaje-modal': ()=>{ editingViajeId = null; },
+};
+
+let _supportsDisplayTransition;
+function canTransitionDisplay(){
+  if(_supportsDisplayTransition !== undefined) return _supportsDisplayTransition;
+  if(!window.CSS?.supports?.('transition-behavior','allow-discrete') || !document.body) return false;
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  _supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return _supportsDisplayTransition;
 }
-function unlockScroll(){
-  document.body.style.position='';
-  document.body.style.top='';
-  document.body.style.width='';
-  window.scrollTo(0, _scrollLockY);
-}
+function supportsTopLayerExit(){ return !!window.CSS?.supports?.('overlay','auto') && canTransitionDisplay(); }
+
 function openDialog(id){
   const dlg = document.getElementById(id);
-  dialogReturnFocus[id] = document.activeElement;
-  if(!document.querySelector('.dialog-backdrop.open')) lockScroll();
-  dlg.classList.add('open');
-  const focusables = dlg.querySelectorAll('input,select,textarea,button,[href]');
-  if(focusables.length) focusables[0].focus();
-  document.addEventListener('keydown', dlg._trapHandler = (e)=>trapHandler(e, dlg, id));
+  if(!dlg) return;
+  dlg.removeAttribute('data-closing');
+  dlg.style.transform = '';
+  // showModal() enfoca solo el elemento con autofocus o el primero enfocable
+  if(!dlg.open) dlg.showModal();
+  dlg.scrollTop = 0;
 }
-function closeDialog(id){
+
+async function closeDialog(id){
   const dlg = document.getElementById(id);
-  dlg.classList.remove('open');
-  if(dlg._trapHandler) document.removeEventListener('keydown', dlg._trapHandler);
-  if(!document.querySelector('.dialog-backdrop.open')) unlockScroll();
-  const ret = dialogReturnFocus[id] || lastAddOpener;
-  if(ret && typeof ret.focus==='function') ret.focus();
+  if(!dlg || !dlg.open) return;
+  if(!supportsTopLayerExit()){
+    // Respaldo: se marca como "cerrando" para que corra la transición de salida
+    // mientras sigue en la capa superior, y luego se cierra de verdad.
+    dlg.setAttribute('data-closing','');
+    const anims = dlg.getAnimations({subtree:true});
+    if(anims.length){
+      await Promise.race([
+        Promise.allSettled(anims.map(x=>x.finished)),
+        new Promise(r=>setTimeout(r, 400)),
+      ]);
+    }
+    if(!dlg.hasAttribute('data-closing')) return; // se volvió a abrir mientras salía
+    dlg.removeAttribute('data-closing');
+  }
+  dlg.close();
 }
-function trapHandler(e, dlg, id){
-  if(e.key==='Escape'){ closeDialog(id); return; }
-  if(e.key!=='Tab') return;
-  const focusables = Array.from(dlg.querySelectorAll('input,select,textarea,button,[href]')).filter(el=>!el.disabled && el.offsetParent!==null);
-  if(!focusables.length) return;
-  const first=focusables[0], last=focusables[focusables.length-1];
-  if(e.shiftKey && document.activeElement===first){ e.preventDefault(); last.focus(); }
-  else if(!e.shiftKey && document.activeElement===last){ e.preventDefault(); first.focus(); }
+
+document.querySelectorAll('dialog.dialog').forEach(dlg=>{
+  // Esc y el toque fuera (closedby) pasan por aquí: se cancelan para cerrar con animación
+  dlg.addEventListener('cancel', e=>{ e.preventDefault(); closeDialog(dlg.id); });
+  dlg.addEventListener('close', ()=>{
+    dlg.style.transform = '';
+    alCerrarDialogo[dlg.id]?.();
+    if(dlg.id==='add-modal' && lastAddOpener && document.activeElement===document.body) lastAddOpener.focus?.();
+  });
+
+  // Safari aún no soporta closedby="any": se detecta el toque fuera del recuadro
+  if(dlg.hasAttribute('closedby') && !('closedBy' in HTMLDialogElement.prototype)){
+    dlg.addEventListener('click', e=>{
+      if(e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      const dentro = r.top<=e.clientY && e.clientY<=r.bottom && r.left<=e.clientX && e.clientX<=r.right;
+      if(!dentro) closeDialog(dlg.id);
+    });
+  }
+
+  // Hoja inferior (móvil): arrastrarla hacia abajo la cierra, como en iOS. Se usan eventos
+  // táctiles (no pointer) porque en iOS solo touchmove con preventDefault frena el scroll
+  // nativo; si no, el navegador cancela el gesto a mitad.
+  if(dlg.classList.contains('alert')) return;
+  let x0=0, y0=0, dy=0, t0=0, modo=null; // modo: null | 'drag' | 'scroll'
+  dlg.addEventListener('touchstart', e=>{
+    if(e.touches.length!==1 || !matchMedia('(max-width:760px)').matches){ modo='scroll'; return; }
+    x0=e.touches[0].clientX; y0=e.touches[0].clientY; dy=0; t0=performance.now(); modo=null;
+  }, {passive:true});
+  dlg.addEventListener('touchmove', e=>{
+    if(modo==='scroll') return;
+    const t=e.touches[0], ddy=t.clientY-y0, ddx=t.clientX-x0;
+    if(modo===null){
+      if(Math.abs(ddy)<6 && Math.abs(ddx)<6) return;
+      // Solo se arrastra hacia abajo, en vertical y con el contenido arriba del todo
+      modo = (ddy>0 && Math.abs(ddy)>Math.abs(ddx) && dlg.scrollTop<=0) ? 'drag' : 'scroll';
+      if(modo==='drag'){ dlg.classList.add('dragging'); document.activeElement?.blur?.(); }
+    }
+    if(modo==='drag'){
+      e.preventDefault();
+      dy = Math.max(0, ddy);
+      dlg.style.transform = 'translateY('+dy+'px)';
+    }
+  }, {passive:false});
+  const soltar = ()=>{
+    if(modo!=='drag'){ modo=null; return; }
+    modo=null;
+    const vel = dy / Math.max(1, performance.now()-t0);   // px/ms
+    dlg.classList.remove('dragging');
+    dlg.style.transform = '';      // la transición (muelle) la devuelve a su sitio o la saca
+    if(dy > dlg.offsetHeight*0.3 || (dy>50 && vel>0.5)) closeDialog(dlg.id);
+  };
+  dlg.addEventListener('touchend', soltar);
+  dlg.addEventListener('touchcancel', soltar);
+});
+
+// Alerta de confirmación con el estilo de la app (en la PWA de iOS, confirm() muestra
+// el dominio como título y rompe la experiencia). Devuelve una promesa con true/false.
+function confirmar(mensaje, {titulo='¿Seguro?', ok='Aceptar', peligro=false}={}){
+  const dlg = document.getElementById('confirm-modal');
+  document.getElementById('confirm-title').textContent = titulo;
+  document.getElementById('confirm-msg').textContent = mensaje;
+  const bOk = document.getElementById('confirm-ok');
+  const bNo = document.getElementById('confirm-cancel');
+  bOk.textContent = ok;
+  bOk.className = 'btn ' + (peligro ? 'btn-danger' : 'btn-primary');
+  return new Promise(resolve=>{
+    let resultado = false;
+    const fin = ()=>{ dlg.removeEventListener('close', fin); bOk.onclick = bNo.onclick = null; resolve(resultado); };
+    bOk.onclick = ()=>{ resultado = true; closeDialog('confirm-modal'); };
+    bNo.onclick = ()=>{ resultado = false; closeDialog('confirm-modal'); };
+    dlg.addEventListener('close', fin);
+    openDialog('confirm-modal');
+  });
 }
 
 /* ════════════════════════════════════════════════════════════════
@@ -3058,11 +3367,22 @@ function setSyncStatus(s,label){
   document.getElementById('sync-dot').className='sync-dot '+s;
   document.getElementById('sync-label').textContent=label;
 }
+// Toast con popover="manual" (guía "persistent-toast-notifications"): queda en la capa
+// superior, por encima de cualquier diálogo abierto. Los errores duran más para poder leerlos.
 let toastTimer;
 function toast(msg,type){
-  const prev=document.querySelector('.toast'); if(prev) prev.remove(); clearTimeout(toastTimer);
-  const el=document.createElement('div'); el.className='toast'+(type?' '+type:''); el.textContent=msg; el.setAttribute('role','status');
-  document.body.appendChild(el); toastTimer=setTimeout(()=>el.remove(),3000);
+  const el = document.getElementById('toast');
+  clearTimeout(toastTimer);
+  const hayPopover = typeof el.showPopover === 'function';
+  if(hayPopover && el.matches(':popover-open')) el.hidePopover();
+  el.className = 'toast' + (type ? ' '+type : '');
+  el.textContent = msg;
+  if(hayPopover) el.showPopover();
+  else el.classList.add('visible');
+  toastTimer = setTimeout(()=>{
+    if(hayPopover){ if(el.matches(':popover-open')) el.hidePopover(); }
+    else el.classList.remove('visible');
+  }, type==='err' ? 4500 : 3000);
 }
 window.addEventListener('online',()=>setSyncStatus('ok','Reconectado'));
 window.addEventListener('offline',()=>setSyncStatus('offline','Sin conexión — se guardará al reconectar'));
