@@ -2,23 +2,33 @@
 <html lang="es">
 <head>
 <meta charset="UTF-8">
-<!-- viewport-fit=cover: necesario para que env(safe-area-inset-*) funcione en iPhone con notch.
-     Sin maximum-scale para no bloquear el zoom (accesibilidad); el zoom automático al enfocar
-     un campo se evita dando 16px a los inputs, no capando el zoom. -->
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#14151f">
+<!-- Sin viewport-fit=cover: en iOS 26 la PWA dibujaba bajo la barra de estado y el sistema
+     emborronaba la cabecera (lección de Gastos GQ v2.11.2). Sin maximum-scale, para no
+     bloquear el zoom; el zoom al enfocar se evita con campos de 16px. -->
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F9F9F9">
+<meta name="theme-color" media="(prefers-color-scheme: dark)"  content="#161618">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="GasoLog">
 <meta name="format-detection" content="telephone=no">
 <!-- Respeta el tamaño de texto del sistema (Dynamic Type / tamaño de fuente de Android).
      Funciona porque las fuentes están en rem y nunca se fija el font-size de :root. -->
 <meta name="text-scale" content="scale">
-<meta name="color-scheme" content="dark">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<meta name="color-scheme" content="light dark">
+<!-- Modo y acento elegidos, aplicados ANTES del primer pintado (sin parpadeo) -->
+<script>
+try{
+  var t=localStorage.getItem('gasolog-tema');
+  if(t==='light'||t==='dark') document.documentElement.style.colorScheme=t;
+  var a=JSON.parse(localStorage.getItem('gasolog-accent')||'null');
+  if(a&&a.l){var st=document.documentElement.style;
+    st.setProperty('--tint-l',a.l);st.setProperty('--tint-d',a.d);
+    st.setProperty('--tint-fill-l',a.l);st.setProperty('--tint-fill-d',a.fd);
+    st.setProperty('--on-tint-l','#FFFFFF');st.setProperty('--on-tint-d',a.ond);}
+}catch(e){}
+</script>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="gasolog-icon.png" type="image/png">
 <link rel="apple-touch-icon" href="gasolog-icon-192.png">
@@ -26,150 +36,207 @@
 <style>
 
 /* ══════════════════════════════════════════════════════════════════
-   NOCTURNE — TOKENS
-   Traducidos desde design/_ds/nocturne-…/styles.css al codebase.
+   TOKENS — sistema de diseño de Gastos GQ (docs/sistema-diseno.css)
+   HIG de Apple + Modern Web Guidance. Cada token lleva los dos modos dentro con
+   light-dark(): no hay bloque de overrides para oscuro, así que no se desincronizan.
+   Los nombres son SEMÁNTICOS: neutral-100 es siempre el texto de más contraste.
+   Los nombres viejos de GasoLog (--color-text-dim, --danger…) quedan como alias.
 ══════════════════════════════════════════════════════════════════ */
 :root{
-  --color-bg:#14151f;
-  --color-bg-2:#1a1c29;
-  --color-surface:#1d1f2e;
-  --color-surface-2:#242739;
-  --color-divider:rgba(233,233,237,.12);
-  --color-divider-strong:rgba(233,233,237,.2);
-  --color-text:#e9e9ed;
-  --color-text-dim:rgba(233,233,237,.62);
-  --color-text-dimmer:rgba(233,233,237,.45);
+  color-scheme:light dark;
 
-  /* Acento — sobrescribible en tiempo real (ver applyAccent). Nunca hardcodear hex de acento fuera de aquí. */
-  --color-accent:#9184d9;
-  --color-accent-300:#d2cefd;
-  --color-accent-700:#5d5294;
-  --color-accent-800:#423a6a;
-  --color-accent-900:#2b2741;
+  /* Tinte: único punto de entrada del color de marca (applyAccent lo reescribe) */
+  --tint-l:#4F4CD1;      --tint-d:#7D7AFF;
+  --tint-fill-l:#4F4CD1; --tint-fill-d:#625FC7;
+  --on-tint-l:#FFFFFF;   --on-tint-d:#FFFFFF;
 
-  --color-neutral-100:#f2f2f5;
-  --color-neutral-800:#2a2c3c;
-  --color-neutral-900:#1a1c29;
+  /* Fondos (iOS: grouped background → secondary → tertiary) */
+  --color-bg:light-dark(#F2F2F7,#000000);
+  --color-surface:light-dark(#FFFFFF,#1C1C1E);
+  --color-surface-2:light-dark(#F2F2F7,#2C2C2E);
+  --color-material:light-dark(rgb(249 249 249 / .94),rgb(22 22 24 / .94));
+  --color-material-opaco:light-dark(#F9F9F9,#161618);
+  --color-text:light-dark(#000000,#FFFFFF);
+  --color-divider:light-dark(rgb(60 60 67 / .22),rgb(84 84 88 / .6));
+  --color-divider-strong:light-dark(rgb(60 60 67 / .36),rgb(84 84 88 / .9));
+  --color-fill:light-dark(rgb(118 118 128 / .12),rgb(118 118 128 / .24));
+  --color-fill-strong:light-dark(rgb(118 118 128 / .2),rgb(118 118 128 / .36));
 
-  --danger:#f87171; --danger-light:rgba(248,113,113,.14);
-  --warning:#fbbf24; --warning-light:rgba(251,191,36,.14);
-  --info:#60a5fa; --info-light:rgba(96,165,250,.14);
+  /* Grises: 100–500 aptos para texto (≥ 4.5:1); 600–900 solo decorativos */
+  --color-neutral-100:light-dark(#1C1C1E,#F2F2F7);
+  --color-neutral-200:light-dark(#2C2C2E,#E5E5EA);
+  --color-neutral-300:light-dark(#3A3A3C,#D1D1D6);
+  --color-neutral-400:light-dark(#48484A,#AEAEB2);
+  --color-neutral-500:light-dark(#636366,#98989D);
+  --color-neutral-600:light-dark(#8E8E93,#636366);
+  --color-neutral-700:light-dark(#AEAEB2,#48484A);
+  --color-neutral-800:light-dark(#D1D1D6,#3A3A3C);
+  --color-neutral-900:light-dark(#E5E5EA,#2C2C2E);
 
-  /* En iPhone, iPad y Mac se usa San Francisco (la fuente del sistema, como pide la HIG de Apple);
-     en el resto, Inter. */
-  --font-heading:-apple-system,BlinkMacSystemFont,'Inter',system-ui,'Segoe UI',Roboto,sans-serif;
-  --font-body:-apple-system,BlinkMacSystemFont,'Inter',system-ui,'Segoe UI',Roboto,sans-serif;
+  /* Acento y su escala (100–300 texto sobre tintados · 700–900 fondos tintados) */
+  --color-accent:light-dark(var(--tint-l),var(--tint-d));
+  --color-accent-fill:light-dark(var(--tint-fill-l),var(--tint-fill-d));
+  --color-on-accent:light-dark(var(--on-tint-l),var(--on-tint-d));
+  --color-accent-100:light-dark(color-mix(in srgb,var(--tint-l) 55%,#000),color-mix(in srgb,var(--tint-d) 18%,#fff));
+  --color-accent-200:light-dark(color-mix(in srgb,var(--tint-l) 70%,#000),color-mix(in srgb,var(--tint-d) 38%,#fff));
+  --color-accent-300:light-dark(color-mix(in srgb,var(--tint-l) 85%,#000),color-mix(in srgb,var(--tint-d) 62%,#fff));
+  --color-accent-700:light-dark(color-mix(in srgb,var(--tint-l) 32%,#fff),color-mix(in srgb,var(--tint-d) 50%,#1C1C1E));
+  --color-accent-800:light-dark(color-mix(in srgb,var(--tint-l) 18%,#fff),color-mix(in srgb,var(--tint-d) 32%,#1C1C1E));
+  --color-accent-900:light-dark(color-mix(in srgb,var(--tint-l) 10%,#fff),color-mix(in srgb,var(--tint-d) 20%,#1C1C1E));
 
-  /* Curvas de movimiento. --ease-spring es un muelle (amortiguación 0.78, respuesta 0.42 s)
-     muestreado con linear(): arranca rápido y se asienta con un rebote del 2 %, como iOS. */
+  /* Estados: variantes legibles de los colores del sistema */
+  --st-ok:light-dark(#1E7B34,#30D158);
+  --st-error:light-dark(#B3000F,#FF6961);
+  --st-idle:light-dark(#8E8E93,#8E8E93);
+  --st-warn:light-dark(#B25000,#FF9F0A);
+  --st-info:light-dark(#0062CC,#64D2FF);
+
+  /* Alias de GasoLog → tokens del sistema */
+  --color-bg-2:var(--color-fill);
+  --color-text-dim:var(--color-neutral-400);
+  --color-text-dimmer:var(--color-neutral-500);
+  --danger:var(--st-error);  --danger-light:color-mix(in srgb,var(--st-error) 12%,transparent);
+  --warning:var(--st-warn);  --warning-light:color-mix(in srgb,var(--st-warn) 14%,transparent);
+  --info:var(--st-info);     --info-light:color-mix(in srgb,var(--st-info) 14%,transparent);
+  --material-bar:var(--color-material);
+
+  /* Tipografía del sistema: SF en Apple, Segoe en Windows, Roboto en Android. Cero bytes. */
+  --font-heading:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --font-body:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,Roboto,"Helvetica Neue",Arial,sans-serif;
+
+  /* Movimiento. --ease-spring: muelle (amortiguación 0.78, respuesta 0.42 s) en linear() */
   --ease-spring:linear(0,0.038,0.131,0.25,0.378,0.503,0.616,0.715,0.797,0.862,0.913,0.952,0.979,0.998,1.009,1.016,1.019,1.02,1.019,1.017,1.014,1.012,1.009,1.007,1.005,1.004,1.002,1.002,1.001,1,1);
   --dur-spring:.6s;
   --ease-out:cubic-bezier(.22,.61,.36,1);
   --ease-in:cubic-bezier(.4,0,1,1);
-  /* Material translúcido de las barras (equivalente al "regular material" de iOS) */
-  --material-bar:color-mix(in srgb,var(--color-bg) 78%, transparent);
 
-  --radius:8px; --radius-lg:14px; --radius-sm:6px;
-  --shadow-sm:0 1px 3px rgba(0,0,0,.35);
-  --shadow-md:0 8px 28px rgba(0,0,0,.45);
-  --shadow-lg:0 20px 60px rgba(0,0,0,.6);
-  color-scheme:dark; /* controles nativos (fecha, scroll, casillas) en oscuro */
+  --radius-sm:6px; --radius:10px; --radius-lg:16px;
+  /* En claro sombra suave; en oscuro un filo de luz (sobre negro la sombra no se ve) */
+  --color-ring:light-dark(rgb(0 0 0 / .04),rgb(255 255 255 / .07));
+  --color-shadow:light-dark(rgb(0 0 0 / .08),rgb(0 0 0 / .5));
+  --shadow-sm:0 0 0 1px var(--color-ring),0 1px 2px var(--color-shadow);
+  --shadow-md:0 0 0 1px var(--color-ring),0 8px 24px var(--color-shadow);
+  --shadow-lg:0 0 0 1px var(--color-ring),0 20px 48px var(--color-shadow);
+  --seg-thumb:light-dark(#FFFFFF,#636366);
+
+  /* Toque mínimo: 24px con ratón, 44pt en pantalla táctil */
+  --target:24px;
 }
+@media (pointer:coarse){ :root{ --target:44px } }
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(72px + env(safe-area-inset-top))}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(72px + env(safe-area-inset-top));
+  background:var(--color-bg);accent-color:var(--color-accent);scrollbar-color:var(--color-neutral-600) transparent}
 @media (prefers-reduced-motion: no-preference){ html{scroll-behavior:smooth} }
 body{
   font-family:var(--font-body);background:var(--color-bg);color:var(--color-text);
   min-height:100vh;min-height:100dvh; /* dvh evita el salto por la barra de Safari en iOS */
-  font-size:0.875rem;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  font-size:0.9375rem;line-height:1.47;overflow-x:hidden;-webkit-font-smoothing:antialiased;
+  font-synthesis-weight:none;
   overscroll-behavior-y:none;      /* corta el rebote elástico que descubre el fondo */
   -webkit-overflow-scrolling:touch;
 }
 /* Quita el retardo de 300 ms del doble toque en iOS en todo lo interactivo */
 button,a,.gl-chip,.gl-tab,.seg-opt,.bn-item,label,input,select,textarea{touch-action:manipulation}
 button{-webkit-appearance:none;appearance:none;font-family:inherit}
-::selection{background:color-mix(in srgb,var(--color-accent) 35%, transparent);color:var(--color-text)}
-:focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
-::-webkit-scrollbar{width:6px;height:6px}
-::-webkit-scrollbar-track{background:transparent}
-::-webkit-scrollbar-thumb{background:var(--color-divider-strong);border-radius:3px}
-h1,h2,h3,h4,h5{font-family:var(--font-heading);font-weight:500;line-height:1.2}
+::selection{background:color-mix(in srgb,var(--color-accent) 28%, transparent)}
+:focus{outline:none}
+:where(a,button,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid var(--color-accent);outline-offset:2px}
+h1,h2,h3,h4,h5,h6{font-family:var(--font-heading);font-weight:600;line-height:1.15;letter-spacing:-0.01em;text-wrap:balance}
+/* Escala tipográfica de Apple (Large Title 34 · Title 28/22/20 · Headline 17) en rem */
+h1{font-size:2.125rem;font-weight:700;letter-spacing:-0.022em}
+h2{font-size:1.75rem;font-weight:700}
+h3{font-size:1.375rem}
+h4{font-size:1.25rem}
+h5{font-size:1.0625rem}
+h6{font-size:.8125rem;letter-spacing:.06em;text-transform:uppercase;color:var(--color-neutral-500)}
+/* Cifras tabulares: no bailan al actualizarse */
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 p{text-wrap:pretty}
 button{font-family:inherit}
-img.lighten{mix-blend-mode:lighten}
 
 /* ══════════════════════════════════════════════════════════════════
    COMPONENTES NOCTURNE
 ══════════════════════════════════════════════════════════════════ */
-.card{background:var(--color-surface);border-radius:var(--radius-lg);display:flex;flex-direction:column}
-.elev-sm{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-sm)}
-.elev-md{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-md)}
-.elev-lg{box-shadow:0 0 0 1px var(--color-divider), var(--shadow-lg)}
+.card{background:var(--color-surface);border-radius:var(--radius-lg);display:flex;flex-direction:column;box-shadow:var(--shadow-sm)}
+.elev-sm{box-shadow:var(--shadow-sm)}
+.elev-md{box-shadow:var(--shadow-md)}
+.elev-lg{box-shadow:var(--shadow-lg)}
 .card-kicker{font-size:0.6875rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent)}
-.card-title{font-size:1rem;font-weight:500}
+.card-title{font-size:1.0625rem;font-weight:600}
 .card-meta{font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 .btn{
-  appearance:none;border:none;border-radius:8px;padding:9px 16px;font:inherit;font-size:0.8125rem;font-weight:600;
+  appearance:none;border:none;border-radius:999px;padding:.4375rem 1rem;font:inherit;font-size:.9375rem;font-weight:600;line-height:1.2;
   cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;
-  min-height:38px;white-space:nowrap;transition:background .15s,color .15s,opacity .15s;
+  min-height:max(2.25rem,var(--target));white-space:nowrap;color:var(--color-accent);background:transparent;
+  transition:background-color .12s ease,opacity .12s ease;
 }
-/* En pantallas táctiles los 38px quedan por debajo del objetivo mínimo recomendado (44px) */
-@media(max-width:760px){ .btn{min-height:44px} .gl-chip{min-height:44px} .mas-opciones > summary{min-height:44px} }
-.btn:disabled{opacity:.45;cursor:not-allowed}
-.btn-primary{background:transparent;color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
-.btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--color-accent) 14%, transparent)}
-/* Acción principal "prominente" (HIG): relleno con el acento y texto oscuro (contraste > 4.5:1).
-   Se usa en la acción que confirma un diálogo y en el botón de registrar de la cabecera. */
-.dialog-actions .btn-primary,.header-action .btn-primary{background:var(--color-accent);color:var(--color-bg);box-shadow:none}
-.dialog-actions .btn-primary:hover:not(:disabled),.header-action .btn-primary:hover:not(:disabled){background:var(--color-accent-300)}
-.btn-secondary{background:transparent;color:var(--color-text);box-shadow:inset 0 0 0 1px var(--color-divider)}
-.btn-secondary:hover:not(:disabled){background:color-mix(in srgb,var(--color-text) 6%, transparent);box-shadow:inset 0 0 0 1px var(--color-divider-strong)}
-.btn-ghost{background:transparent;color:var(--color-text-dim);box-shadow:none;padding:8px 10px}
-.btn-ghost:hover:not(:disabled){color:var(--color-text);background:color-mix(in srgb,var(--color-text) 6%, transparent)}
-.btn-danger{background:transparent;color:var(--danger);box-shadow:inset 0 0 0 1px rgba(248,113,113,.35)}
-.btn-danger:hover:not(:disabled){background:var(--danger-light)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn-primary{background:var(--color-accent-fill);color:var(--color-on-accent)}
+.btn-primary:hover:not(:disabled){background:color-mix(in srgb,var(--color-accent-fill) 88%, var(--color-text))}
+/* El texto va un tono más marcado que el acento puro: sobre el gris se quedaba en 3.8:1 */
+.btn-secondary{background:var(--color-fill);color:var(--color-accent-300)}
+.btn-secondary:hover:not(:disabled){background:var(--color-fill-strong)}
+.btn-ghost{padding-inline:.5rem}
+.btn-ghost:hover:not(:disabled){background:var(--color-fill)}
+.btn-danger{background:color-mix(in srgb,var(--st-error) 12%,transparent);color:var(--st-error)}
+.btn-danger:hover:not(:disabled){background:color-mix(in srgb,var(--st-error) 20%,transparent)}
 .btn-block{width:100%}
-.btn-icon{padding:9px;min-width:44px;min-height:44px;border-radius:8px;background:transparent;color:var(--color-text-dim);box-shadow:none}
-.btn-icon:hover{color:var(--color-text);background:color-mix(in srgb,var(--color-text) 6%, transparent)}
+/* Iconos de acción en filas: redondos y en gris, para no llenar las tablas de color */
+.btn-icon{border:0;display:inline-grid;place-items:center;cursor:pointer;padding:0;width:max(2.25rem,var(--target));min-width:max(2.25rem,var(--target));min-height:max(2.25rem,var(--target));border-radius:50%;background:transparent;color:var(--color-neutral-400)}
+.btn-icon:hover{color:var(--color-text);background:var(--color-fill)}
 .btn svg{flex-shrink:0}
 
-.tag{display:inline-flex;align-items:center;gap:3px;padding:3px 9px;border-radius:999px;font-size:0.6875rem;font-weight:700;white-space:nowrap;letter-spacing:.02em}
-.tag-accent{background:color-mix(in srgb,var(--color-accent) 18%, transparent);color:var(--color-accent-300)}
-.tag-neutral{background:var(--color-neutral-800);color:var(--color-text-dim)}
-.tag-outline{background:transparent;box-shadow:inset 0 0 0 1px var(--color-divider);color:var(--color-text-dim)}
+.tag{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:600;white-space:nowrap}
+.tag-accent{background:var(--color-accent-800);color:var(--color-accent-100)}
+.tag-neutral{background:var(--color-fill);color:var(--color-neutral-300)}
+.tag-outline{background:transparent;box-shadow:inset 0 0 0 1px var(--color-accent);color:var(--color-accent)}
 .tag-danger{background:var(--danger-light);color:var(--danger)}
 .tag-warning{background:var(--warning-light);color:var(--warning)}
 
 .field{display:flex;flex-direction:column;gap:4px}
-.field label{font-size:0.6875rem;color:var(--color-text-dim);font-weight:700;text-transform:uppercase;letter-spacing:.06em}
+.field label{font-size:.8125rem;color:var(--color-neutral-500);font-weight:500}
 .input,select.input,textarea.input{
-  background:var(--color-bg-2);border:1px solid var(--color-divider);border-radius:8px;padding:9px 11px;
-  color:var(--color-text);font-family:inherit;font-weight:inherit;min-height:44px;width:100%;outline:none;
-  transition:border-color .15s,background .15s;-webkit-appearance:none;appearance:none;
+  background:var(--color-fill);border:1px solid transparent;border-radius:var(--radius);padding:.5rem .75rem;
+  color:var(--color-text);caret-color:var(--color-accent);font-family:inherit;font-weight:inherit;
+  min-height:max(2.5rem,var(--target));width:100%;outline:none;
+  transition:background-color .12s ease,box-shadow .12s ease;-webkit-appearance:none;appearance:none;
   /* 16px es el mínimo que evita que iOS Safari haga zoom al enfocar el campo; con el
      texto del sistema más grande, crece con él */
   font-size:max(16px,1rem);
 }
+/* Flecha del desplegable en SVG: la nativa no se puede teñir */
+select.input{
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238E8E93' stroke-width='3' stroke-linecap='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right .75rem center;padding-right:2rem;
+}
+.input:hover{background-color:var(--color-fill-strong)}
 /* Los date/datetime nativos de iOS no se centran solos dentro del alto mínimo */
 .input[type=date],.input[type=datetime-local]{display:block;line-height:1.2}
-.input:focus{border-color:var(--color-accent);background:var(--color-surface-2)}
-.input::placeholder{color:var(--color-text-dimmer)}
-.field-hint{font-size:0.6875rem;color:var(--color-text-dimmer)}
+.input:focus,.input:focus-visible{outline:none;background-color:var(--color-surface);
+  box-shadow:0 0 0 2px var(--color-accent),0 0 0 5px color-mix(in srgb,var(--color-accent) 22%,transparent)}
+.input::placeholder{color:var(--color-neutral-600)}
+/* :user-invalid y no :invalid: el error sale cuando ya se tocó el campo, no al empezar a escribir */
+.input:user-invalid{box-shadow:0 0 0 2px var(--st-error)}
+.field-hint{font-size:.75rem;color:var(--color-neutral-500)}
 .field-hint.err{color:var(--danger)}
 .field-hint.warn{color:var(--warning)}
 
-.seg{display:flex;border-radius:8px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--color-divider);background:var(--color-bg-2)}
-.seg-opt{flex:1;padding:9px 8px;text-align:center;font-size:0.7813rem;font-weight:600;cursor:pointer;background:transparent;color:var(--color-text-dim);border:none;font:inherit;min-height:44px;transition:background .15s,color .15s}
-.seg-opt:hover{color:var(--color-text)}
-.seg-opt[aria-pressed="true"]{background:color-mix(in srgb,var(--color-accent) 16%, transparent);color:var(--color-accent-300)}
+/* Control segmentado de iOS: pista gris y "pulgar" que destaca la opción elegida.
+   Cada segmento mide target−4px; el grupo completo llega a los 44pt táctiles. */
+.seg{display:flex;gap:2px;padding:2px;border-radius:9px;background:var(--color-fill)}
+.seg-opt{flex:1;display:inline-flex;align-items:center;justify-content:center;padding:.3125rem .75rem;text-align:center;
+  font:inherit;font-size:.8125rem;font-weight:500;cursor:pointer;background:transparent;color:var(--color-text);border:none;border-radius:7px;
+  min-height:max(1.75rem,calc(var(--target) - 4px));transition:background-color .16s ease,box-shadow .16s ease}
+.seg-opt:not([aria-pressed="true"]):hover{background:var(--color-fill)}
+.seg-opt[aria-pressed="true"]{background:var(--seg-thumb);font-weight:600;box-shadow:0 3px 8px rgb(0 0 0 / .12),0 0 0 .5px rgb(0 0 0 / .04)}
 
 .hr{border:none;border-top:1px solid var(--color-divider)}
 
 .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .table{width:100%;border-collapse:collapse}
-.table th{text-align:left;font-size:0.6875rem;text-transform:uppercase;letter-spacing:.05em;color:var(--color-text-dimmer);font-weight:700;padding:8px 12px;border-bottom:1px solid var(--color-divider);white-space:nowrap}
-.table td{padding:10px 12px;border-bottom:1px solid var(--color-divider);font-size:0.7813rem;vertical-align:middle}
+.table th{text-align:left;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--color-neutral-500);font-weight:600;padding:8px 12px;border-bottom:1px solid var(--color-divider);white-space:nowrap}
+.table td{padding:10px 12px;border-bottom:1px solid var(--color-divider);font-size:.875rem;vertical-align:middle}
 .table tr:last-child td{border-bottom:none}
 .table tr:hover td{background:color-mix(in srgb,var(--color-text) 3%, transparent)}
 .table td.num,.table th.num{text-align:right;font-variant-numeric:tabular-nums}
@@ -214,8 +281,8 @@ img.lighten{mix-blend-mode:lighten}
    En móvil se presenta como "hoja" de iOS que sube desde abajo; en escritorio, centrado. */
 dialog.dialog{
   color:var(--color-text);background:var(--color-surface);
-  border:1px solid var(--color-divider-strong);border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
-  padding:22.4px;margin:auto;width:min(480px,calc(100% - 32px));max-width:none;
+  border:0;border-radius:var(--radius-lg);box-shadow:var(--shadow-lg);
+  padding:1.25rem;margin:auto;width:min(var(--dlg-w,30rem),calc(100% - 32px));max-width:none;
   max-height:min(92dvh,calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
   overflow-y:auto;flex-direction:column;gap:16.8px;
   /* El scroll del formulario no se encadena con la página de atrás */
@@ -228,9 +295,8 @@ dialog.dialog{
 }
 dialog.dialog::backdrop{
   background-color:rgb(0 0 0 / 0);
-  -webkit-backdrop-filter:blur(0);backdrop-filter:blur(0);
   overflow:hidden;overscroll-behavior:contain;
-  transition-property:background-color,backdrop-filter,display,overlay;
+  transition-property:background-color,display,overlay;
   transition-duration:.2s;transition-timing-function:ease-out;
   transition-behavior:allow-discrete;
 }
@@ -241,13 +307,12 @@ dialog.dialog[open]:not([data-closing]){
   transition-duration:.25s;transition-timing-function:var(--ease-out);
 }
 dialog.dialog[open]:not([data-closing])::backdrop{
-  background-color:rgb(0 0 0 / .55);
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  background-color:rgb(0 0 0 / .4);
   transition-duration:.3s;
 }
 @starting-style{
   dialog.dialog[open]:not([data-closing]){opacity:0}
-  dialog.dialog[open]:not([data-closing])::backdrop{background-color:rgb(0 0 0 / 0);-webkit-backdrop-filter:blur(0);backdrop-filter:blur(0)}
+  dialog.dialog[open]:not([data-closing])::backdrop{background-color:rgb(0 0 0 / 0)}
 }
 /* Mientras sale (respaldo de Safari/Firefox) sigue visible como flex */
 dialog.dialog[open][data-closing]{display:flex}
@@ -269,12 +334,12 @@ dialog.dialog[open][data-closing]{display:flex}
   dialog.dialog{
     margin:auto 0 0;width:100%;max-width:100%;
     max-height:calc(100dvh - 10px - env(safe-area-inset-top));
-    border-radius:20px 20px 0 0;border-bottom:none;
+    border-radius:var(--radius-lg) var(--radius-lg) 0 0;
     padding:8px calc(18px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
   }
   dialog.dialog::before{
-    content:'';flex:none;align-self:center;width:36px;height:5px;border-radius:3px;
-    background:var(--color-divider-strong);margin-bottom:-4px;
+    content:'';flex:none;align-self:center;width:2.25rem;height:5px;border-radius:3px;
+    background:var(--color-neutral-700);margin-bottom:-4px;
   }
 }
 @media (max-width:760px) and (prefers-reduced-motion: no-preference){
@@ -290,14 +355,15 @@ dialog.dialog[open][data-closing]{display:flex}
     position:sticky;bottom:calc(-18px - env(safe-area-inset-bottom));z-index:1;
     margin:0 calc(-18px - env(safe-area-inset-right)) calc(-18px - env(safe-area-inset-bottom)) calc(-18px - env(safe-area-inset-left));
     padding:11.2px calc(18px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(18px + env(safe-area-inset-left));
-    background:color-mix(in srgb,var(--color-surface) 90%, transparent);
-    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    background:var(--color-surface);
     border-top:1px solid var(--color-divider);
+    /* En vertical la acción principal queda abajo, a mano del pulgar */
+    flex-direction:column-reverse;
   }
 }
-.dialog-title{font-size:1.25rem;font-weight:600;letter-spacing:-.01em}
+.dialog-title{font-family:var(--font-heading);font-size:1.25rem;font-weight:600;letter-spacing:-.01em;text-wrap:balance}
 /* Alerta de confirmación (sustituye a confirm()): compacta y centrada también en móvil, como las alertas de iOS */
-dialog.dialog.alert{width:min(320px,calc(100% - 48px));margin:auto;border-radius:16px;border-bottom:1px solid var(--color-divider-strong);padding:20px;gap:14px;text-align:center}
+dialog.dialog.alert{width:min(320px,calc(100% - 48px));margin:auto;border-radius:var(--radius-lg);padding:20px;gap:14px;text-align:center}
 dialog.dialog.alert::before{content:none}
 dialog.dialog.alert .dialog-actions{position:static;margin:0;padding:0;background:none;border:none;-webkit-backdrop-filter:none;backdrop-filter:none;flex-direction:row-reverse}
 dialog.dialog.alert .dialog-actions .btn{flex:1}
@@ -308,13 +374,13 @@ dialog.dialog.alert .dialog-actions .btn{flex:1}
 }
 .alert-msg{font-size:0.875rem;color:var(--color-text-dim);line-height:1.45;white-space:pre-line}
 /* Menú "Más" de la barra inferior: lista agrupada al estilo de Ajustes de iOS */
-.sheet-list{display:flex;flex-direction:column;border-radius:12px;overflow:hidden;background:var(--color-bg-2);box-shadow:inset 0 0 0 1px var(--color-divider)}
+.sheet-list{display:flex;flex-direction:column;border-radius:var(--radius);overflow:hidden;background:var(--color-surface-2)}
 .sheet-item{display:flex;align-items:center;gap:14px;min-height:52px;padding:8px 16px;background:transparent;border:none;color:var(--color-text);font:inherit;font-size:1rem;text-align:left;cursor:pointer;position:relative}
 .sheet-item + .sheet-item::before{content:'';position:absolute;top:0;left:52px;right:0;border-top:1px solid var(--color-divider)}
 .sheet-item:active{background:color-mix(in srgb,var(--color-text) 8%, transparent)}
-.sheet-item .ico{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex:none;background:color-mix(in srgb,var(--color-accent) 22%, transparent);color:var(--color-accent-300)}
+.sheet-item .ico{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex:none;background:var(--color-accent-fill);color:var(--color-on-accent)}
 .sheet-item .chev{margin-left:auto;color:var(--color-text-dimmer)}
-.sheet-item[aria-current="page"]{color:var(--color-accent-300)}
+.sheet-item[aria-current="page"]{color:var(--color-accent);font-weight:600}
 /* Casilla visible dentro de los diálogos (la regla .radio input de Nocturne oculta los nativos) */
 .check-row{display:flex;align-items:center;gap:8.4px;cursor:pointer;font-size:0.8125rem;min-height:44px}
 .check-row input[type=checkbox]{width:18px;height:18px;flex:none;accent-color:var(--color-accent);cursor:pointer}
@@ -325,31 +391,32 @@ dialog.dialog.alert .dialog-actions .btn{flex:1}
 .mas-opciones > summary::before{content:'▸';transition:transform .2s}
 .mas-opciones[open] > summary::before{transform:rotate(90deg)}
 .dialog-sub{font-size:0.8125rem;color:var(--color-text-dim);margin-top:0}
-.dialog-actions{display:flex;gap:8.4px;flex-direction:column}
+/* En vertical la acción principal (primera en el HTML) queda abajo, a mano del pulgar */
+.dialog-actions{display:flex;gap:8.4px;flex-direction:column-reverse}
 @media(min-width:480px){.dialog-actions{flex-direction:row-reverse}}
 
 /* Tab de navegación superior */
 .gl-tab{
-  appearance:none;background:transparent;border:1px solid transparent;
-  border-radius:8px;padding:8px 11px;font:inherit;font-size:0.8125rem;font-weight:500;
-  color:var(--color-text-dim);cursor:pointer;white-space:nowrap;min-height:38px;
+  appearance:none;background:transparent;border:0;
+  border-radius:8px;padding:8px 11px;font:inherit;font-size:.875rem;font-weight:500;
+  color:var(--color-neutral-400);cursor:pointer;white-space:nowrap;min-height:max(2.25rem,var(--target));
   display:inline-flex;align-items:center;gap:6px;
 }
-.gl-tab:hover{background:color-mix(in srgb,var(--color-text) 7%, transparent);color:var(--color-text)}
-.gl-tab[aria-current="page"]{color:var(--color-accent);box-shadow:inset 0 0 0 1px var(--color-accent)}
+.gl-tab:hover{background:var(--color-fill);color:var(--color-text)}
+.gl-tab[aria-current="page"]{background:var(--color-accent-800);color:var(--color-accent-100);font-weight:600}
 
 .gl-row{background:linear-gradient(to right,transparent,color-mix(in srgb,var(--color-text) 8%, transparent) 48px,color-mix(in srgb,var(--color-text) 8%, transparent) calc(100% - 48px),transparent) no-repeat bottom / 100% 1px}
 .gl-row:hover{background-color:color-mix(in srgb,var(--color-text) 4%, transparent)}
 
 .gl-chip{
-  appearance:none;font:inherit;font-size:0.8125rem;cursor:pointer;
-  padding:8px 13px;border-radius:8px;min-height:44px;display:inline-flex;align-items:center;
-  border:1px solid var(--color-divider);background:transparent;color:var(--color-text);
+  appearance:none;font:inherit;font-size:.8125rem;cursor:pointer;
+  padding:.3125rem .75rem;border-radius:999px;min-height:max(1.75rem,var(--target));display:inline-flex;align-items:center;gap:6px;
+  border:1px solid transparent;background:var(--color-fill);color:var(--color-neutral-300);
 }
-.gl-chip:hover{border-color:var(--color-accent);color:var(--color-accent)}
-.gl-chip[aria-pressed="true"]{border-color:var(--color-accent);color:var(--color-accent);background:color-mix(in srgb,var(--color-accent) 12%, transparent)}
+.gl-chip:hover{background:var(--color-fill-strong)}
+.gl-chip[aria-pressed="true"]{background:var(--color-accent-800);color:var(--color-accent-100);border-color:var(--color-accent)}
 .gl-chip:empty{display:none}
-.gl-chip.sm{padding:4px 9px;font-size:0.7188rem;min-height:0}
+.gl-chip.sm{padding:4px 10px;font-size:.75rem;min-height:max(1.75rem,calc(var(--target) - 8px))}
 
 /* Skeleton / carga */
 .skeleton{background:linear-gradient(100deg,var(--color-neutral-900) 30%,var(--color-neutral-800) 50%,var(--color-neutral-900) 70%);background-size:250% 100%;animation:sk 1.5s ease-in-out infinite;border-radius:8px}
@@ -367,8 +434,9 @@ dialog.dialog.alert .dialog-actions .btn{flex:1}
 .toast{
   position:fixed;inset:auto auto calc(32px + env(safe-area-inset-bottom)) 50%;margin:0;border:none;
   translate:-50% 0;width:max-content;max-width:min(90vw,420px);
-  background:var(--color-surface-2);color:var(--color-text);padding:11px 20px;border-radius:999px;
-  font-size:0.8125rem;font-weight:600;box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--color-divider-strong);
+  background:var(--color-material);color:var(--color-text);padding:10px 18px;border-radius:999px;
+  backdrop-filter:saturate(180%) blur(20px);-webkit-backdrop-filter:saturate(180%) blur(20px);
+  font-size:.875rem;font-weight:500;box-shadow:var(--shadow-md);
   z-index:9999;text-align:center;text-wrap:balance;
   opacity:0;transition:opacity .2s ease,translate .2s ease,display .2s,overlay .2s;transition-behavior:allow-discrete;
 }
@@ -381,8 +449,8 @@ dialog.dialog.alert .dialog-actions .btn{flex:1}
 }
 /* En móvil, por encima de la barra de pestañas */
 @media(max-width:760px){ .toast{bottom:calc(72px + env(safe-area-inset-bottom))} }
-.toast.err{color:var(--danger);box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(248,113,113,.4)}
-.toast.warn{color:var(--warning);box-shadow:var(--shadow-lg),inset 0 0 0 1px rgba(251,191,36,.4)}
+.toast.err{color:var(--st-error);box-shadow:var(--shadow-md),inset 0 0 0 1px color-mix(in srgb,var(--st-error) 40%,transparent)}
+.toast.warn{color:var(--st-warn);box-shadow:var(--shadow-md),inset 0 0 0 1px color-mix(in srgb,var(--st-warn) 40%,transparent)}
 
 /* ══════════════════════════════════════════════════════════════════
    LOGIN
@@ -400,11 +468,11 @@ dialog.dialog.alert .dialog-actions .btn{flex:1}
 .login-footer a{color:var(--color-accent);text-decoration:none;cursor:pointer}
 .auth-err{background:var(--danger-light);color:var(--danger);border-radius:8px;padding:9px 12px;font-size:0.75rem;display:none}
 .btn-google{
-  display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:42px;
-  padding:9px 16px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--color-divider);
-  background:transparent;color:var(--color-text);font-size:0.8125rem;font-weight:600;cursor:pointer;font-family:inherit;
+  display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:max(2.75rem,var(--target));
+  padding:9px 16px;border-radius:999px;border:0;
+  background:var(--color-fill);color:var(--color-text);font-size:.9375rem;font-weight:600;cursor:pointer;font-family:inherit;
 }
-.btn-google:hover{background:color-mix(in srgb,var(--color-text) 6%, transparent)}
+.btn-google:hover{background:var(--color-fill-strong)}
 .google-icon{width:18px;height:18px;flex-shrink:0}
 
 /* ══════════════════════════════════════════════════════════════════
@@ -419,7 +487,6 @@ header.topheader{
   transition:border-color .2s,background-color .2s;
   border-bottom:1px solid var(--color-divider);
   display:flex;align-items:center;gap:11.2px;flex-wrap:wrap;
-  /* El header queda bajo la barra de estado en iOS standalone: se respeta el notch */
   padding:calc(11.2px + env(safe-area-inset-top)) calc(22.4px + env(safe-area-inset-right)) 11.2px calc(22.4px + env(safe-area-inset-left));
 }
 .brand{display:flex;align-items:center;gap:8px;margin-right:auto;min-width:0}
@@ -448,6 +515,12 @@ nav.gl-nav{display:flex;gap:2.8px;flex-wrap:wrap}
   }
 }
 
+/* TRAMPA 1 de iOS (sistema de diseño §6): el desenfoque en barras fijas obliga a Safari a
+   recomponer en GPU en cada scroll y la app va a tirones. En móvil, fondo opaco. */
+@media(max-width:1080px){
+  header.topheader,.bottom-nav{backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--color-material-opaco)}
+}
+
 /* Cabecera consciente del scroll (scroll-state queries, mejora progresiva): arriba del todo
    se funde con el fondo, sin línea; al bajar aparece la línea divisoria. Donde no hay soporte
    la línea se ve siempre, que es como estaba. */
@@ -465,8 +538,8 @@ html{container-type:scroll-state;container-name:pagina}
 }
 .bn-item{
   flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
-  padding:6px 1px;min-height:50px;background:transparent;border:none;color:var(--color-text-dimmer);
-  border-radius:8px;font-size:0.6875rem;font-weight:600;cursor:pointer;letter-spacing:.01em;
+  padding:4px 2px;min-height:max(3.0625rem,var(--target));background:transparent;border:none;color:var(--color-neutral-500);
+  border-radius:8px;font-size:.6875rem;font-weight:500;cursor:pointer;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 /* La HIG de Apple limita la barra de pestañas a 5: las 4 secciones más usadas y "Más"
@@ -610,7 +683,7 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 /* ── Héroe (Resumen) ── */
 .hero-card{padding:22.4px;gap:11.2px}
 .hero-num{display:flex;align-items:baseline;gap:8.4px;flex-wrap:wrap}
-.hero-big{font-family:var(--font-heading);font-size:4rem;font-weight:500;letter-spacing:-.03em;line-height:1}
+.hero-big{font-family:var(--font-heading);font-size:clamp(2.75rem,1.75rem + 3vw,4rem);font-weight:700;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}
 .hero-unit{font-size:1rem;color:var(--color-text-dim)}
 .hero-copy{font-size:0.875rem;color:var(--color-text-dim);line-height:1.5}
 .hero-copy b{color:var(--color-text)}
@@ -618,8 +691,8 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 .spark-foot{display:flex;justify-content:space-between;font-size:0.6875rem;color:var(--color-text-dimmer)}
 
 .stat-cell{padding:16.8px;gap:2.8px}
-.stat-cell .lbl{font-size:0.6875rem;color:var(--color-text-dim)}
-.stat-cell .val{font-family:var(--font-heading);font-size:1.625rem;font-weight:500;line-height:1.1}
+.stat-cell .lbl{font-size:.75rem;font-weight:500;letter-spacing:.04em;text-transform:uppercase;color:var(--color-neutral-500)}
+.stat-cell .val{font-family:var(--font-heading);font-size:1.5rem;font-weight:600;letter-spacing:-.02em;line-height:1.1;margin-top:4px;font-variant-numeric:tabular-nums}
 .stat-cell .ctx{font-size:0.6875rem;color:var(--color-text-dimmer)}
 .stat-cell.sm .val{font-size:1.375rem}
 
@@ -634,7 +707,7 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 .reminder-card .txt p{font-size:0.8125rem;color:var(--color-text-dim);margin-top:2px}
 
 /* Papeles resumen mini-card */
-.paper-cell{border-radius:8px;padding:11.2px;box-shadow:inset 0 0 0 1px var(--color-divider);display:flex;flex-direction:column;gap:3px}
+.paper-cell{border-radius:var(--radius);padding:11.2px;background:var(--color-surface-2);display:flex;flex-direction:column;gap:3px}
 .paper-cell .nm{font-size:0.75rem;color:var(--color-text-dim)}
 .paper-cell .plazo{font-family:var(--font-heading);font-size:1.125rem;margin:2px 0}
 .paper-cell .foot{display:flex;justify-content:space-between;align-items:center;font-size:0.6875rem;color:var(--color-text-dimmer)}
@@ -674,14 +747,16 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 
 /* Ajustes: color de acento */
 .accent-swatches{display:flex;gap:11.2px;flex-wrap:wrap}
-.accent-btn{display:flex;flex-direction:column;align-items:center;gap:5.6px;padding:8.4px;border-radius:8px;border:1px solid transparent;background:transparent;cursor:pointer;font:inherit;min-height:44px}
-.accent-btn:hover{background:color-mix(in srgb,var(--color-text) 6%, transparent)}
-.accent-btn .dot{width:34px;height:34px;border-radius:50%}
+.accent-btn{display:flex;flex-direction:column;align-items:center;gap:5.6px;padding:8.4px;border-radius:var(--radius);border:0;background:transparent;cursor:pointer;font:inherit;min-height:44px;color:inherit}
+.accent-btn:hover{background:var(--color-fill)}
+.accent-btn .dot{width:34px;height:34px;border-radius:50%;background:light-dark(var(--l),var(--d))}
+.accent-btn[aria-pressed="true"] .dot{box-shadow:0 0 0 2px var(--color-surface),0 0 0 4px light-dark(var(--l),var(--d))}
+.accent-btn[aria-pressed="true"] span{color:var(--color-text);font-weight:600}
 .accent-btn span{font-size:0.75rem;color:var(--color-text-dim)}
 .accent-btn.sel{box-shadow:none}
 
 /* Estaciones */
-.station-row{display:flex;align-items:center;gap:8.4px;padding:8.4px 11.2px;border-radius:8px;box-shadow:inset 0 0 0 1px var(--color-divider)}
+.station-row{display:flex;align-items:center;gap:8.4px;padding:8.4px 11.2px;border-radius:var(--radius);background:var(--color-surface-2)}
 .station-row .nm{flex:1;font-size:0.875rem}
 .station-row .ct{font-size:0.75rem;color:var(--color-text-dimmer)}
 .station-form{display:flex;gap:8.4px;align-items:flex-end;flex-wrap:wrap}
@@ -690,7 +765,8 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 /* Modal tanqueo */
 .odo-input{font-size:1.75rem;min-height:56px;padding:8.4px 11.2px;font-variant-numeric:tabular-nums;font-family:var(--font-heading)}
 .mid-input{font-size:1.25rem;min-height:48px;font-variant-numeric:tabular-nums}
-.preview-box{border-radius:8px;padding:11.2px 16.8px;background:color-mix(in srgb,var(--color-accent) 10%, transparent);box-shadow:inset 0 0 0 1px var(--color-accent-800)}
+/* Nota destacada con filo de acento (.note del sistema) */
+.preview-box{border-radius:var(--radius);padding:11.2px 16.8px;background:var(--color-surface-2);box-shadow:inset 3px 0 0 var(--color-accent)}
 .preview-box .kick{font-size:0.6875rem;color:var(--color-accent);text-transform:uppercase;letter-spacing:.1em;font-weight:700;margin-bottom:4px}
 .preview-box .body{font-size:0.875rem;color:var(--color-text)}
 .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
@@ -718,22 +794,6 @@ html:active-view-transition-type(backward)::view-transition-new(contenido){anima
 </head>
 <body>
 
-<!-- Aplica el acento guardado ANTES del primer paint para evitar flash -->
-<script>
-(function(){
-  try{
-    var a = JSON.parse(localStorage.getItem('gasolog-accent')||'null');
-    if(a && a.hex){
-      var s = document.documentElement.style;
-      s.setProperty('--color-accent', a.hex);
-      s.setProperty('--color-accent-300', a.c300);
-      s.setProperty('--color-accent-700', a.c700);
-      s.setProperty('--color-accent-800', a.c800);
-      s.setProperty('--color-accent-900', a.c900);
-    }
-  }catch(e){}
-})();
-</script>
 
 <!-- ══ LOGIN ════════════════════════════════════════════════════════════════ -->
 <div id="login-screen">
@@ -1049,12 +1109,20 @@ let cfg = { ...DEFAULT_CFG };
 
 const FUEL_COLORS = { Corriente:'var(--color-accent)', Extra:'var(--warning)', Diesel:'var(--info)', GNV:'var(--color-accent-300)' };
 
+// Los seis acentos del sistema de diseño, verificados ≥ 4.5:1 en claro y en oscuro.
+// l = claro, d = oscuro, fd = relleno del botón en oscuro, ond = texto sobre ese relleno
+// (naranja y verde llevan texto negro: el blanco no pasa contraste).
 const ACCENTS = {
-  blurple:{ nombre:'Nocturne',    hex:'#9184d9', c300:'#d2cefd', c700:'#5d5294', c800:'#423a6a', c900:'#2b2741' },
-  verde:  { nombre:'Verde GasoLog',hex:'#5ec49a', c300:'#bfe8d6', c700:'#2f6b53', c800:'#1f4a39', c900:'#143126' },
-  indigo: { nombre:'Índigo',      hex:'#4c5397', c300:'#c3c7e8', c700:'#343a6b', c800:'#262a4c', c900:'#1a1c33' },
-  acero:  { nombre:'Acero',       hex:'#b2b6ca', c300:'#e4e7f5', c700:'#595d6c', c800:'#3f424d', c900:'#292b31' },
+  indigo: { nombre:'Índigo',  l:'#4F4CD1', d:'#7D7AFF', fd:'#625FC7', ond:'#FFFFFF' },
+  azul:   { nombre:'Azul',    l:'#0062CC', d:'#0A84FF', fd:'#0867C7', ond:'#FFFFFF' },
+  morado: { nombre:'Morado',  l:'#8E3FB8', d:'#BF5AF2', fd:'#9546BD', ond:'#FFFFFF' },
+  rosa:   { nombre:'Rosa',    l:'#C9184A', d:'#FF375F', fd:'#C72B4A', ond:'#FFFFFF' },
+  naranja:{ nombre:'Naranja', l:'#B35400', d:'#FF9F0A', fd:'#FF9F0A', ond:'#000000' },
+  verde:  { nombre:'Verde',   l:'#1E7B34', d:'#30D158', fd:'#30D158', ond:'#000000' },
 };
+// Acentos de la paleta Nocturne anterior → el más parecido de la nueva
+const ACCENT_ANTERIOR = { blurple:'indigo', acero:'azul' };
+const TEMAS = [ {id:'auto',label:'Automático'}, {id:'light',label:'Claro'}, {id:'dark',label:'Oscuro'} ];
 
 const KM_PER_MI = 1.609344;
 const L_PER_GAL = 3.785411784;
@@ -1509,7 +1577,7 @@ async function recalcDerivados(idsExcluidos=[]){
 }
 async function loadConfig(){
   try{ const s=await configRef().get(); if(s.exists) cfg={...DEFAULT_CFG,...s.data()}; }catch{}
-  applyAccent(cfg.accent||'blurple');
+  cfg.accent = applyAccent(cfg.accent);
   document.getElementById('hdr-vehicle').textContent = cfg.vehicle||'Mi Vehículo';
 }
 async function persistCfg(){
@@ -1519,19 +1587,34 @@ async function persistCfg(){
 /* ════════════════════════════════════════════════════════════════
    ACENTO — se aplica en :root, nunca hardcodeado en componentes
 ════════════════════════════════════════════════════════════════ */
+// Solo reescribe las seis variables de tinte; toda la escala sale de ahí con color-mix()
 function applyAccent(id){
-  const a = ACCENTS[id]||ACCENTS.blurple;
-  const s = document.documentElement.style;
-  s.setProperty('--color-accent', a.hex);
-  s.setProperty('--color-accent-300', a.c300);
-  s.setProperty('--color-accent-700', a.c700);
-  s.setProperty('--color-accent-800', a.c800);
-  s.setProperty('--color-accent-900', a.c900);
-  try{ localStorage.setItem('gasolog-accent', JSON.stringify(a)); }catch(e){}
+  id = ACCENT_ANTERIOR[id] || id;
+  if(!ACCENTS[id]) id = 'indigo';
+  const a = ACCENTS[id];
+  const st = document.documentElement.style;
+  st.setProperty('--tint-l', a.l);      st.setProperty('--tint-d', a.d);
+  st.setProperty('--tint-fill-l', a.l); st.setProperty('--tint-fill-d', a.fd);
+  st.setProperty('--on-tint-l', '#FFFFFF'); st.setProperty('--on-tint-d', a.ond);
+  try{ localStorage.setItem('gasolog-accent', JSON.stringify({id, l:a.l, d:a.d, fd:a.fd, ond:a.ond})); }catch(e){}
+  return id;
 }
+// Apariencia: light-dark() obedece a color-scheme, así que esto basta para todo el CSS.
+// Es una preferencia del dispositivo (localStorage), no de la cuenta.
+function temaActual(){ try{ return localStorage.getItem('gasolog-tema')||'auto'; }catch(e){ return 'auto'; } }
+function aplicarTema(t){
+  const forzado = t==='light' || t==='dark';
+  document.documentElement.style.colorScheme = forzado ? t : '';
+  document.querySelectorAll('meta[name="theme-color"]').forEach(m=>{
+    const claro = (m.getAttribute('media')||'').includes('light');
+    m.setAttribute('content', forzado ? (t==='dark'?'#161618':'#F9F9F9') : (claro?'#F9F9F9':'#161618'));
+  });
+  try{ localStorage.setItem('gasolog-tema', t); }catch(e){}
+}
+function elegirTema(t){ aplicarTema(t); renderView(); }
+aplicarTema(temaActual());
 async function chooseAccent(id){
-  cfg.accent = id;
-  applyAccent(id);
+  cfg.accent = applyAccent(id);
   await persistCfg();
   renderView();
 }
@@ -2679,11 +2762,16 @@ function renderAjustes(){
     </div>
 
     <div class="card elev-sm" style="padding:22.4px;gap:16.8px">
-      <h5>Color de acento</h5>
+      <h5>Apariencia</h5>
+      <div class="seg" role="group" aria-label="Apariencia">
+        ${TEMAS.map(t=>`<button type="button" class="seg-opt" aria-pressed="${temaActual()===t.id}" onclick="elegirTema('${t.id}')">${t.label}</button>`).join('')}
+      </div>
+      <div style="font-size:0.8125rem;color:var(--color-text-dim)">"Automático" sigue el modo claro u oscuro del teléfono.</div>
+      <h5 style="margin-top:6px">Color de acento</h5>
       <div style="font-size:0.8125rem;color:var(--color-text-dim)">Cambia el color de las cifras, líneas y botones. El logo no cambia.</div>
       <div class="accent-swatches">
-        ${Object.entries(ACCENTS).map(([id,a])=>`<button class="accent-btn" style="${cfg.accent===id?'box-shadow:inset 0 0 0 1px '+a.hex:''}" onclick="chooseAccent('${id}')">
-          <span class="dot" style="background:${a.hex}"></span><span>${a.nombre}</span></button>`).join('')}
+        ${Object.entries(ACCENTS).map(([id,a])=>`<button type="button" class="accent-btn" aria-pressed="${cfg.accent===id}" style="--l:${a.l};--d:${a.d}" onclick="chooseAccent('${id}')">
+          <span class="dot"></span><span>${a.nombre}</span></button>`).join('')}
       </div>
       <div style="display:flex;align-items:center;gap:10px">
         <img src="gasolog-icon.png" width="40" height="40" style="border-radius:9px" alt="GasoLog"/>
